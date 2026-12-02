@@ -287,6 +287,14 @@ async function directions(argv: string[]): Promise<void> {
   }
   if (result.distinctness?.note) console.log(`\n${result.distinctness.note}`)
   if (result.recommendation) console.log(`\n${result.recommendation.reason}`)
+  if (result.recommendation?.basis === 'deterministic') {
+    // Agents live in the engine (docs/02), so the CLI never judges. Say where
+    // it does happen rather than leaving "no judge ran" sounding like a fault.
+    console.log(
+      'Tier 2 runs in the engine, not here — set ANTHROPIC_API_KEY in ' +
+        'apps/engine/.env and use the studio.',
+    )
+  }
   console.log(
     `\nWrite one with: atelier component ${charterPath} ${JSON.stringify(brief)} ` +
       `--direction ${result.recommendation?.directionId ?? 'grounded'}`,

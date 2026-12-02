@@ -79,7 +79,7 @@ Read in this order.
 | [07 — Engineering Standards](docs/07-engineering-standards.md) | Conventions, testing, codegen rules, how generated code is validated |
 | [08 — Roadmap](docs/08-roadmap.md) | Milestones, what we build first, open questions |
 | [09 — M0 findings](docs/09-m0-findings.md) | **What the substrate spike actually proved**, and what it corrected |
-| [ADRs](docs/adr/) | Twenty decisions, each with context, alternatives and consequences |
+| [ADRs](docs/adr/) | Twenty-one decisions, each with context, alternatives and consequences |
 
 ## Skills
 
@@ -142,7 +142,11 @@ This is the part worth reading first.
 **It will not pretend to have judged.** With no model configured, tier 2
 abstains: the verdict has *no scores on it at all*, the recommendation ranks
 on countable facts and says so, and the studio heads it "Listed first" rather
-than "Recommended" ([ADR-0016](docs/adr/0016-the-judge-abstains.md)).
+than "Recommended" ([ADR-0016](docs/adr/0016-the-judge-abstains.md)). With one
+configured, a model *failure* is not a score either — malformed output, a
+score off the scale, a refusal, a timeout and a dead key all abstain with the
+reason, and an out-of-range score is refused rather than clamped
+([ADR-0021](docs/adr/0021-the-judge-is-wired.md)).
 
 **It will not claim a check it did not run.** The generated package records
 how it was verified, and `DESIGN.md` reads that — with rendering skipped it
@@ -190,21 +194,40 @@ charter, so you can read it, edit it, delete it or commit it
 | --- | --- | --- |
 | `charter` | Schema, OKLCH palettes, token compiler, look archetypes, edit diff | 217 |
 | `contracts` | The schemas that cross the studio/engine boundary | 9 |
-| `critic` | Token discipline, rendered checks via Playwright + axe, behavioural contracts | 58 |
+| `critic` | Token discipline, rendered checks, behavioural contracts, the judge | 75 |
 | `forge-kit` | The `ComponentPlan`, the catalogue, design directions, emitters | 47 |
 | `memory` | A project's decisions, and what they suggest next | 11 |
 | `preview` | esbuild → a sandboxed document on its own origin | 11 |
 | `pipeline` | The two passes, the fan-out, the edit report, `DESIGN.md` | 30 |
-| `engine` | Both workflows, their suspensions, and the API the studio calls | 28 |
+| `engine` | Both workflows, their suspensions, `criticAgent`, and the studio's API | 37 |
 | `studio` | Next.js: session view, choice cards, live preview, resume | 8 |
 | `cli` | `charter`, `specimen`, `check`, `component`, `directions`, `looks` | 6 |
 
-**Still no agents.** This environment has no model API key, so rather than
-write agent files that have never been run, each milestone built the **seam**:
-a `Judge` interface whose instructions are the rubric from docs/06, a fan-out
-that takes its directions as an argument, and a system pass that takes whole
-looks as an alternative to archetypes. Every one is a single implementation
-away, and all **425 tests** run with no model call — which is
+### The judge
+
+```bash
+echo 'ANTHROPIC_API_KEY=sk-ant-...' > apps/engine/.env   # gitignored
+pnpm --filter @atelier/engine judge                      # does it score the same thing twice?
+```
+
+`criticAgent` is built. It is shown eight deterministically-chosen
+screenshots, instructed with the rubric from docs/06 *itself* rather than a
+copy, and told nothing that would reveal the preferred answer — no label, no
+rationale, no brief, no recommendation, checked against the real prompt
+builder.
+
+**What has actually run**: Mastra resolving the model string with no provider
+package, the request assembled with the rubric as `system`, the screenshots as
+multimodal content and the schema as `output_config`, sent to Anthropic, and
+its rejection becoming a clean abstention with the pass carrying on. **What has
+not**: a real answer parsing into the verdict schema. The key available while
+this was built did not authenticate, and that is written down rather than
+glossed ([ADR-0021](docs/adr/0021-the-judge-is-wired.md)).
+
+`charterAgent`, `scribeAgent`, `behaviourAgent`, `primitiveAgent` and
+`stylistAgent` remain seams: a fan-out that takes directions as an argument, a
+system pass that takes whole looks, and an emitter that writes the structure
+prose would go into. All **451 tests** run with no model call — which is
 [docs/07](docs/07-engineering-standards.md)'s rule that a model call never
 gates a pull request.
 

@@ -12,3 +12,9 @@ out/
 # Next.js build output
 .next/
 next-env.d.ts
+
+# Secrets. The engine reads ANTHROPIC_API_KEY from here; it never belongs
+# in the repository, and nothing in the repo may read it at build time.
+.env
+.env.*
+!.env.example

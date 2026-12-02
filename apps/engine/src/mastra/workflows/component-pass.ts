@@ -22,6 +22,7 @@ import {
 } from '@atelier/forge-kit'
 import { runComponentPass, runFanOut, type FanOutResult } from '@atelier/pipeline'
 import { loadMemory, remember, saveMemory } from '@atelier/memory'
+import { judgeFromEnv } from '../../judge.js'
 import {
   PassInputSchema, PassOutputSchema, PassStateSchema, type PassState, type Rungs,
 } from './state.js'
@@ -146,10 +147,15 @@ const fanOut = createStep({
   inputSchema: PassInputSchema,
   outputSchema: PassStateSchema,
   execute: async ({ inputData, writer }) => {
+    // One place decides whether tier 2 happens, and it says which either way.
+    const { judge, note } = judgeFromEnv()
+    void writer?.write?.({ type: 'progress', payload: { line: `judge     ${note}` } })
+
     const result = await runFanOut({
       ...inputData,
       artefactRoot: join(inputData.artefactRoot, 'round-1'),
       preview: previewFor(inputData),
+      judge,
       memory: inputData.memoryPath
         ? { path: inputData.memoryPath, system: inputData.system }
         : undefined,
@@ -303,6 +309,7 @@ const decide = createStep({
       skipRendered: inputData.skipRendered,
       artefactRoot: join(inputData.artefactRoot, `round-${round}`),
       preview: previewFor(inputData),
+      judge: judgeFromEnv().judge,
       directions: directionsFor(nudgedById, inputData.labelsById),
       log: (line) => void writer?.write?.({ type: 'progress', payload: { line } }),
     })

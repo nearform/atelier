@@ -51,6 +51,9 @@ importers:
       '@atelier/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@atelier/critic':
+        specifier: workspace:*
+        version: link:../../packages/critic
       '@atelier/forge-kit':
         specifier: workspace:*
         version: link:../../packages/forge-kit

@@ -46,7 +46,7 @@ model in the loop.
 | `behaviourAgent` | Map a component brief to UI SDK behaviours and a state surface | `BehaviourPlan` | Only on the bespoke path. Pure semantics, never styling |
 | `primitiveAgent` | Write the `definePrimitive` source | `{ source: string }` | Has the `ui-sdk-primitive` skill as instructions |
 | `stylistAgent` | Write component CSS against tier-3 tokens | `{ css, tokens }` | Receives the charter and the token list; cannot emit literals |
-| `criticAgent` | Judge a rendered variant on hierarchy, clarity, craft | `Verdict` | Runs as a Mastra scorer. Never sees who made it |
+| `criticAgent` | Judge a rendered variant on hierarchy, clarity, craft | `Verdict` | **Built.** Runs as a Mastra scorer. Never sees who made it |
 | `scribeAgent` | Write the `DESIGN.md` entry and the component docs | `{ markdown }` | Cheap model; prose only |
 
 `criticAgent` is deliberately given the rendered result and the charter, and

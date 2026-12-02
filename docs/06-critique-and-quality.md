@@ -233,6 +233,32 @@ consequences follow, and all three are deliberate:
 
 See [ADR-0016](adr/0016-the-judge-abstains.md).
 
+### And when there is one, a failure is still not a score
+
+The model-backed judge holds to one rule, and every path in it was written to
+serve that rule: **a model failure never becomes a score.** Malformed output,
+a score off the scale, a refusal, a timeout, a network error, no screenshot
+readable — each returns an abstention carrying the reason.
+
+Two of those deserve naming:
+
+- **Out-of-range scores are refused, not clamped.** A judge returning 97 for
+  hierarchy has not understood the scale. Clamping it to 10 would turn that
+  into "this component is perfect".
+- **A hang abstains.** There is a person at the end of this loop, and a
+  verdict that never arrives is worse than one that says it did not.
+
+The judge is shown **eight screenshots, chosen deterministically** — resting
+states first, both schemes — out of the forty-eight a four-variant component
+produces. Partly cost, mostly judgement: forty pictures of a button is an
+invitation to comment on whichever one happened to be last. Determinism
+matters for a second reason: the same component is always shown the same
+pictures, so a difference between two runs is the judge's and not the
+sampler's, which is what makes measuring its stability mean anything.
+
+See [ADR-0021](adr/0021-the-judge-is-wired.md), which also records exactly
+what has and has not been run against a live model.
+
 ### Hierarchy — *does my eye go to the right place?*
 
 What is scored: whether the primary action is visually primary; whether heading

@@ -584,10 +584,14 @@ probe should be expected to find something.
    rather than claimed. Whether a *model* can reliably produce three coherent
    looks is still open — but the check that would catch it failing now exists
    either way. [ADR-0018](adr/0018-looks-are-seeded-archetypes.md)
-3. **Is the LLM judge stable enough to drive a loop?** If the same variant
-   scores 6 and 9 across runs, the refine loop is chasing noise. Needs
-   measurement on a golden set before M3 ships. A sampled multi-judge consensus
-   is the fallback.
+3. **Is the LLM judge stable enough to drive a loop?** Still open — but it is
+   now a *measurement waiting on a key* rather than a question with no way to
+   ask it. `pnpm --filter @atelier/engine judge` generates and renders one
+   component, judges it N times on the same deterministically-chosen
+   screenshots, and reports the spread per axis. The sampler is fixed, so any
+   spread is the judge's. A sampled multi-judge consensus remains the fallback
+   if the spread is wide near the quality floor.
+   [ADR-0021](adr/0021-the-judge-is-wired.md)
 4. **How much does a pass cost?** A dozen model calls, several on the most
    capable class. If a component costs more than an hour of the user's time is
    worth, the model assignment table is wrong.
