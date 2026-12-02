@@ -79,7 +79,7 @@ Read in this order.
 | [07 — Engineering Standards](docs/07-engineering-standards.md) | Conventions, testing, codegen rules, how generated code is validated |
 | [08 — Roadmap](docs/08-roadmap.md) | Milestones, what we build first, open questions |
 | [09 — M0 findings](docs/09-m0-findings.md) | **What the substrate spike actually proved**, and what it corrected |
-| [ADRs](docs/adr/) | Twenty-one decisions, each with context, alternatives and consequences |
+| [ADRs](docs/adr/) | Twenty-two decisions, each with context, alternatives and consequences |
 
 ## Skills
 
@@ -111,7 +111,7 @@ here, because that is what it is for.
 
 ## Status
 
-**M0 through M4 complete** (2026-12-02). The substrate is proven, the charter
+**M0 through M5** (2026-12-03). The substrate is proven, the charter
 pipeline is built, components are generated and verified, the human-in-the-loop
 studio runs end to end, and the system learns what a project keeps choosing.
 
@@ -195,13 +195,37 @@ charter, so you can read it, edit it, delete it or commit it
 | `charter` | Schema, OKLCH palettes, token compiler, look archetypes, edit diff | 217 |
 | `contracts` | The schemas that cross the studio/engine boundary | 9 |
 | `critic` | Token discipline, rendered checks, behavioural contracts, the judge | 75 |
-| `forge-kit` | The `ComponentPlan`, the catalogue, design directions, emitters | 47 |
+| `forge-kit` | The `ComponentPlan`, the catalogue, design directions, React + Vue emitters | 47 |
 | `memory` | A project's decisions, and what they suggest next | 11 |
+| `parity` | The same primitive in five frameworks, compared on the a11y tree | 42 |
 | `preview` | esbuild → a sandboxed document on its own origin | 11 |
 | `pipeline` | The two passes, the fan-out, the edit report, `DESIGN.md` | 30 |
 | `engine` | Both workflows, their suspensions, `criticAgent`, and the studio's API | 37 |
 | `studio` | Next.js: session view, choice cards, live preview, resume | 8 |
 | `cli` | `charter`, `specimen`, `check`, `component`, `directions`, `looks` | 6 |
+
+### Five frameworks, one component
+
+```
+            button        switch        tabs
+react       ✓ reference   ✓ reference   ✓ reference
+vue         ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
+svelte      ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
+solid       ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
+web         ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
+```
+
+The same UI SDK primitive, rendered the idiomatic way in each, compared on
+what assistive technology and a keyboard can tell apart — and held to the same
+behavioural contract. Not the HTML: a web component must wrap its control in a
+host element, and that host says `role="none"` precisely so it is not in the
+accessibility tree.
+
+The pass emits **React and Vue** today — `@acme/ui/button` and
+`@acme/ui/vue/button`, with every peer but the core optional. Svelte, Solid
+and Web Components are probed and not emitted, because an emitter is a
+separate promise from a probe. Angular is not probed, and
+[the roadmap says what that would cost](docs/08-roadmap.md).
 
 ### The judge
 
@@ -227,7 +251,7 @@ glossed ([ADR-0021](docs/adr/0021-the-judge-is-wired.md)).
 `charterAgent`, `scribeAgent`, `behaviourAgent`, `primitiveAgent` and
 `stylistAgent` remain seams: a fan-out that takes directions as an argument, a
 system pass that takes whole looks, and an emitter that writes the structure
-prose would go into. All **451 tests** run with no model call — which is
+prose would go into. All **493 tests** run with no model call — which is
 [docs/07](docs/07-engineering-standards.md)'s rule that a model call never
 gates a pull request.
 

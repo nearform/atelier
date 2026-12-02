@@ -561,17 +561,94 @@ by editing the file.
 roomy padding on a dialog and snug on a toolbar is averaged into neither.
 Per-context memory is the obvious next thing.
 
-## M5 — Export beyond React and Web Components
+## M5 — Export beyond React ✅ *probes and a second emitter, 2026-12-03*
 
-- [ ] Capability probes for Vue, Svelte, Solid, Angular — rendering a fixture
-      and asserting ARIA and keyboard parity with React.
-- [ ] Emitters for those that pass.
-- [ ] Per-framework export entries in the generated `package.json`.
+- [x] Capability probes for Vue, Svelte, Solid and Web Components — rendering
+      a fixture and asserting accessibility and keyboard parity with React.
+- [x] An emitter for one of them. **Vue**, not all four — see below.
+- [x] Per-framework export entries in the generated `package.json`.
+- [ ] Angular. Not probed; the cost is named below.
 
-M0 confirmed the packages exist and that the portability model works, so this is
-no longer a research milestone. It is still a real one: the bug M0 found was
-framework-specific prop timing, which is exactly where adapters differ, so each
-probe should be expected to find something.
+```
+            button        switch        tabs
+react       ✓ reference   ✓ reference   ✓ reference
+vue         ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
+svelte      ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
+solid       ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
+web         ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
+```
+
+Zero differences and zero contract findings across all five. **The ADR-0002
+bet holds**, and it is now a checked claim with a negative control rather than
+an assumption.
+
+### What "the same component" means
+
+Not the same HTML — Vue, Svelte and Solid each leave their own markers, and a
+web component *must* wrap the real control in a host element. Parity is
+measured on what assistive technology and a keyboard can tell apart: the
+sequence of exposed nodes with their roles, slots, tab stops and `aria-*`,
+plus the behavioural contract for the pattern the component claims
+([ADR-0022](adr/0022-parity-is-the-accessibility-tree.md)).
+
+Getting that definition right took two attempts. Comparing DOM paths reported
+thirteen differences for web components; comparing a filtered skeleton still
+did, because `<ui-tabs-tab>` carries `role="none"` — which *means* "I am not
+in the accessibility tree". A parity check that counts a presentational
+wrapper as a difference has misunderstood ARIA.
+
+**The contracts became framework-agnostic as a side effect.** They built
+selectors from our own class prefix, so they could only ever check our own
+React output. They take a selector pair now, and the identical tablist
+contract runs against all five adapters through `data-slot`. The refactor also
+turned up `.at-switchinput[type="checkbox"]` — a selector that could never
+match anything.
+
+### One emitter, not four
+
+The pass emits `react.tsx` and `vue.ts` from the same `ComponentPlan`, with
+export entries to match: `@acme/ui/button` is React, `@acme/ui/vue/button` is
+Vue. Every peer but the core is optional, because a package that ships two
+frameworks must not make a Vue app install React to use a button.
+
+Svelte, Solid and Web Components are **probed and not emitted**. An emitter is
+a separate promise from a probe, and shipping three that have never had a
+generated component rendered through them is the thing this repository keeps
+refusing to do. Vue exists to prove React was not special; a third adapter is
+now a template rather than a project.
+
+### What the typecheck gate caught, twice
+
+Four of eight components failed the first Vue template. Forwarding everything
+through Vue's `attrs` — `Record<string, unknown>` — typechecks for a component
+with no required props and fails for Tabs, RadioGroup and Slider, which have
+them. Then Slider alone failed again, because its nested thumb and track have
+required props too and the first fix only covered the wrapper.
+
+That is a real difference between the two adapters, and worth naming rather
+than hiding: React derives its props from the primitive, so a `<TabsTab>`
+without a `value` is caught at compile time; Vue's wrapper forwards an untyped
+bag, so the primitive catches it at runtime instead. Inheriting the base's
+`props` object was tried and abandoned — several of UI SDK's Vue components
+are typed without it even though they have it at runtime.
+
+The gate now resolves Vue as well as React. A gate that checks the React file
+and waves the Vue one through is not a gate.
+
+### `adapter-parity`, pointed at our own output
+
+The probes prove UI SDK's adapters agree with each other. A second suite
+proves the two files *this product writes* agree — generated, rendered side by
+side, compared the same way. That is where the interesting mistakes are: a
+dropped nested part, a class overwritten instead of merged, a variant
+attribute on the wrong element. Every one of those typechecks.
+
+### Angular
+
+Not probed. Its peers are `@angular/core` 21+ with a compiler, zone.js and
+rxjs, and rendering a component headlessly needs a toolchain heavier than the
+other four put together. Worth paying when somebody wants Angular output, and
+not before — but the honest claim is four adapters plus React, not five.
 
 ## Open questions
 

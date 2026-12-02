@@ -73,6 +73,7 @@ atelier/
     critic/          deterministic design and a11y checks, behavioural contracts
     preview/         sandboxed build-and-serve for generated components
     memory/          this project's decisions, as a file anyone can read
+    parity/          the same primitive in five frameworks, compared
     contracts/       schemas shared across the HTTP boundary
   docs/
   .claude/skills/

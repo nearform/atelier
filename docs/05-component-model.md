@@ -91,9 +91,9 @@ src/combobox/
   combobox.css           styles. Tier-3 tokens only. No literals
   tokens.ts              the component's tier-3 token declarations
   react.tsx              generated adapter
-  vue.ts                 generated adapter        (when enabled)
-  svelte.ts              generated adapter        (when enabled)
-  web-component.ts       generated adapter        (when enabled)
+  vue.ts                 generated adapter
+  svelte.ts              generated adapter        (probed, not emitted)
+  web-component.ts       generated adapter        (probed, not emitted)
   combobox.stories.tsx   one story per state in the matrix
   combobox.test.ts       behaviour + accessibility assertions
   meta.json              provenance
@@ -162,18 +162,28 @@ All six adapters exist on npm, published together at `0.1.0-beta.23`:
 `@ui-sdk/react`, `@ui-sdk/vue`, `@ui-sdk/svelte`, `@ui-sdk/solid`,
 `@ui-sdk/angular`, `@ui-sdk/web`.
 
-**Verified by running them: React and Web Components.** [M0](09-m0-findings.md)
-ran the same bespoke primitive through `@ui-sdk/react/primitive`'s `createParts`
-and `@ui-sdk/web`'s, with **no change to the primitive**, and got identical
-ARIA and keyboard behaviour.
+**Verified by running them: React, Vue, Svelte, Solid and Web Components.**
+M5's probes render `button`, `switch` and `tabs` through each adapter and
+compare them with React on the accessibility tree and on the pattern's own
+behavioural contract. Zero differences, zero findings
+([ADR-0022](adr/0022-parity-is-the-accessibility-tree.md)).
 
-Vue, Svelte, Solid and Angular have not been run. They ship when their probe
-passes, not before — existence is not evidence.
+**Angular has not been run.** Its peers are `@angular/core` 21+ with a
+compiler, zone.js and rxjs, and rendering one headlessly needs a toolchain
+heavier than the other four together. Existence is still not evidence, so it
+ships when its probe passes and not before.
 
-Each adapter's **capability probe** renders a fixture primitive and asserts the
-same ARIA and keyboard behaviour as React. That probe is a correctness check,
-not a packaging check: it is what caught the `sync` bug described in
-[M0](09-m0-findings.md), which typechecked and passed every React test.
+**Emitted today: React and Vue.** Svelte, Solid and Web Components are proven
+and not generated. An emitter is a separate promise from a probe, and the two
+should not be confused — a probe says the library works, an emitter says *our
+template* produces a correct component through it, which is a claim about our
+code and needs its own evidence. `packages/parity` provides it, by rendering
+the `react.tsx` and `vue.ts` the pass emits side by side and comparing them
+the same way.
+
+The probe is a correctness check, not a packaging check: it is the kind of
+thing that caught the `sync` bug in [M0](09-m0-findings.md), which typechecked
+and passed every React test.
 
 See [ADR-0014](adr/0014-multi-framework-export-confirmed.md).
 

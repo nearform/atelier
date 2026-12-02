@@ -30,3 +30,4 @@ once accepted; a changed mind produces a new record that supersedes the old one.
 | [0019](0019-memory-is-a-file-of-decisions.md) | Memory is a readable file of decisions, and it moves the offer | Accepted |
 | [0020](0020-charter-edits-have-three-verdicts.md) | A charter edit reports three verdicts, not a diff | Accepted |
 | [0021](0021-the-judge-is-wired.md) | The judge is wired, and a model failure is never a score | Accepted |
+| [0022](0022-parity-is-the-accessibility-tree.md) | Adapter parity is measured on the accessibility tree | Accepted |
