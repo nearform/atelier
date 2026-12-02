@@ -85,6 +85,7 @@ export function planComponent({ brief, compiled }: PlanRequest): PlanResult {
       parts: entry.parts,
       storyTemplate: entry.storyTemplate,
       checkSelector: entry.checkSelector ?? `.${entry.parts[0]!.className}`,
+      interactionTemplate: entry.interactionTemplate,
       tokens: recipe.tokens,
       variants,
       styles: [...recipe.styles, ...variantStyles],

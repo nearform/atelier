@@ -25,6 +25,8 @@ export type CatalogueEntry = {
   storyTemplate: string
   /** What the rendered checks measure. Defaults to the root's class. */
   checkSelector?: string
+  /** The real arrangement, for the interaction check. See `ComponentPlan`. */
+  interactionTemplate?: string
 }
 
 export const CATALOGUE: readonly CatalogueEntry[] = [
@@ -154,6 +156,18 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
       <TabsPanel value="archive">Archive panel</TabsPanel>
     </Tabs>`,
     checkSelector: '.at-tabs-tab',
+    interactionTemplate: `<Tabs defaultValue="overview">
+      <TabsList aria-label="Sections">
+        <TabsTab value="overview">Overview</TabsTab>
+        <TabsTab value="activity">Activity</TabsTab>
+        <TabsTab value="archive" disabled>Archive</TabsTab>
+        <TabsTab value="settings">Settings</TabsTab>
+      </TabsList>
+      <TabsPanel value="overview">Overview panel</TabsPanel>
+      <TabsPanel value="activity">Activity panel</TabsPanel>
+      <TabsPanel value="archive">Archive panel</TabsPanel>
+      <TabsPanel value="settings">Settings panel</TabsPanel>
+    </Tabs>`,
     states: [
       // Every state sets defaultValue: a prop the template also hard-coded
       // would collide, and a duplicate JSX attribute is a compile error.
@@ -195,6 +209,11 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
       <Radio value="team" disabled>Team</Radio>
     </RadioGroup>`,
     checkSelector: '.at-radio',
+    interactionTemplate: `<RadioGroup defaultValue="free" aria-label="Plan">
+      <Radio value="free">Free</Radio>
+      <Radio value="pro">Pro</Radio>
+      <Radio value="team">Team</Radio>
+    </RadioGroup>`,
     states: [
       { name: 'default', props: { defaultValue: 'free' } },
       { name: 'hover', props: { defaultValue: 'free' }, pseudo: 'hover' },
@@ -298,6 +317,16 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
       </DialogContent>
     </Dialog>`,
     checkSelector: '.at-dialog-content',
+    // Closed, portalled, with the backdrop: everything the specimen leaves out.
+    interactionTemplate: `<Dialog>
+      <DialogTrigger>Open</DialogTrigger>
+      <DialogBackdrop />
+      <DialogContent>
+        <DialogTitle>Delete workspace</DialogTitle>
+        <DialogDescription>This cannot be undone.</DialogDescription>
+        <DialogClose>Cancel</DialogClose>
+      </DialogContent>
+    </Dialog>`,
     states: [
       // Every story opens it: a dialog measured closed is a dialog not measured.
       { name: 'open', props: { defaultOpen: true } },

@@ -59,6 +59,8 @@ finding with a severity and, where possible, a fix.
 | `typecheck` | `tsc --noEmit` fails on the generated component | P0 |
 | `no-atelier-import` | Output imports an `@atelier/*` package | P0 |
 | `adapter-parity` | The same primitive produces different ARIA or keyboard behaviour across enabled adapters | P0 |
+| `interaction` | The component claims an ARIA pattern but does not behave the way that pattern requires | P0 |
+| `css-syntax` | An emitted selector is malformed, so the browser discards the whole rule | P0 |
 
 ### Rendered checks — measure the real DOM
 
@@ -90,6 +92,36 @@ planned.
 Contrast is computed against the actual rendered background, not the token the
 CSS names. Grey text that *should* sit on white but sits on a tinted surface is
 the single most common real contrast failure, and only measurement catches it.
+
+### Behaviour is a separate question from markup
+
+`aria-conformance` asks whether the markup carries the attributes a pattern
+requires. The **interaction check** asks whether the component *does* what the
+pattern requires: a modal traps focus and returns it, Escape dismisses, a
+tablist has one tab stop, a radio group's arrows move and select.
+
+Those are the parts a keyboard or screen-reader user actually meets, and they
+are invisible to every other check in the suite. A dialog can carry every
+correct attribute, pass contrast in both schemes, render beautifully — and
+strand a keyboard user behind it.
+
+**A component opts in by claiming a pattern.** The claim in its plan selects
+the contract, so claiming `dialog` and not trapping focus is a broken claim
+rather than a missing feature. Contracts registered today: `dialog`, `tabs`,
+`radiogroup`. `slider` has a real keyboard contract — arrows step, Home/End
+jump — and none written yet; a test asserts that gap so it stays visible.
+
+The specimen and the interaction scenario are **different renderings on
+purpose**. A specimen is arranged to be looked at beside other components, so a
+modal renders inline and without its backdrop. A scenario is arranged to be
+used, so it is the real thing alone on its own page.
+
+> **Never skip quietly.** The first runner *called* the scenario instead of
+> rendering it as a component, so any hook inside threw, the page stayed empty,
+> and it moved on reporting zero findings. A contract that never runs is
+> indistinguishable from one that passes. A scenario that does not mount is now
+> a P0 in its own right, and a missing scenario reports differently from a
+> broken one.
 
 ### Three things a rendered contrast check must get right
 

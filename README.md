@@ -133,11 +133,15 @@ system needs (one element, a fixed inner structure, parts the consumer
 arranges) plus parts nested inside parts, four-level structures, and roots that
 render no element at all.
 
-> Not covered: a dialog's portal, backdrop, focus trap and dismissal. Its
-> specimen renders inline so it can be shown and measured beside other
-> components, which means those behaviours need an interaction check of their
-> own. Stated here because an uncovered behaviour that nobody names is an
-> uncovered behaviour everyone assumes is covered.
+Behaviour is checked too, not just markup. A component that **claims** an ARIA
+pattern is driven against that pattern's contract — a modal must trap focus and
+return it, Escape must dismiss, a tablist must have one tab stop. Contracts
+exist for `dialog`, `tabs` and `radiogroup`; each ships a fixture that renders
+correctly and behaves wrongly, because a contract that never fires looks
+exactly like one that passes.
+
+> Still uncovered: `slider`'s keyboard contract. A test asserts the gap so it
+> stays visible rather than assumed.
 
 | Package | What it does | Tests |
 | --- | --- | --- |

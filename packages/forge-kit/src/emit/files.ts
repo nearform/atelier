@@ -181,8 +181,9 @@ export function emitStories(plan: ComponentPlan): EmittedFile {
   // `__PROPS__` sits directly against the tag name in a template, so a tag is
   // "<Name" followed by whitespace, a slash, a close bracket, or the
   // placeholder itself.
+  const templates = [plan.storyTemplate, plan.interactionTemplate ?? ''].join('\n')
   const used = plan.parts.filter((p) =>
-    new RegExp(`<${p.as}(?:[\\s/>]|__PROPS__)`).test(plan.storyTemplate),
+    new RegExp(`<${p.as}(?:[\\s/>]|__PROPS__)`).test(templates),
   )
   const imported = (used.length ? used : [plan.parts[0]!]).map((p) => p.as)
 
@@ -229,7 +230,20 @@ import { ${imported.join(', ')} } from './react.js'
 export const stories = [
 ${stories}
 ]
-`,
+${
+  plan.interactionTemplate
+    ? `
+/**
+ * The component as it really ships, for the interaction check: rendered alone
+ * on its own page and driven. A specimen above is arranged to be LOOKED at
+ * beside other components; this one is arranged to be USED.
+ */
+export const interaction = () => (
+  ${plan.interactionTemplate.split('\n').join('\n  ')}
+)
+`
+    : ''
+}`,
   }
 }
 

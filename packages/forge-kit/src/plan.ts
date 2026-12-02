@@ -148,6 +148,21 @@ export type ComponentPlan = {
   /** The selector the rendered checks measure. Usually the root's class. */
   checkSelector?: string
 
+  /**
+   * The component arranged as it really ships, for the interaction check.
+   *
+   * Separate from `storyTemplate` on purpose. A specimen is for LOOKING at:
+   * a modal dialog in a specimen renders inline and without its backdrop, or
+   * it takes over the page and nothing else can be shown or measured beside
+   * it. Behaviour has the opposite requirement — the portal, the backdrop and
+   * the focus trap are the things under test, so this template is the real
+   * arrangement, rendered alone on its own page and driven.
+   *
+   * Omitted means the component's ARIA pattern has no behavioural contract
+   * registered, or it genuinely has none worth driving.
+   */
+  interactionTemplate?: string
+
   tokens: Tier3Token[]
   variants: Variant[]
   styles: StyleRule[]

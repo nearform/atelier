@@ -20,8 +20,8 @@ import {
   emitComponent, emitPackage, planComponent, type ComponentPlan,
 } from '@atelier/forge-kit'
 import {
-  checkCssTokens, checkNoAtelierImport, checkRendered, contextFromCompiled,
-  formatFinding, type Finding,
+  checkCssTokens, checkInteractions, checkNoAtelierImport, checkRendered,
+  contextFromCompiled, formatFinding, type Finding,
 } from '@atelier/critic'
 
 const require_ = createRequire(import.meta.url)
@@ -282,6 +282,22 @@ async function runComponentInternal(
       log(
         `rendered  ${stories.length} stories × ${charter.color.schemes.length} schemes · ` +
           `${rendered.length} finding(s)`,
+      )
+
+      // Behaviour, not appearance: what the claimed ARIA pattern requires the
+      // component to DO. Runs the real arrangement, not the specimen.
+      const interaction = await checkInteractions({
+        componentDir: join(stage, 'src', plan.name),
+        componentName: plan.name,
+        ariaPattern: plan.ariaPattern,
+        tokensCss: emitCss(compiled),
+        schemes: charter.color.schemes,
+      })
+      findings.push(...interaction.findings)
+      log(
+        interaction.contract
+          ? `behaviour ${interaction.contract} contract · ${interaction.findings.length} finding(s)`
+          : `behaviour no contract registered for "${plan.ariaPattern}"`,
       )
     } else if (!opts.skipRendered) {
       log('rendered  skipped — the component does not typecheck')

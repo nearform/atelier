@@ -191,6 +191,38 @@ colour alone, which fails in greyscale and for colour-blind users, and which is
 in our own anti-pattern catalogue. No automated check caught it — looking at the
 gallery did. The indicator now carries a glyph.
 
+### The interaction check
+
+The gap named above — a dialog's portal, backdrop, focus trap and dismissal —
+is now covered by a check that drives the component instead of looking at it.
+
+```
+$ atelier component charter.json "Dialog"
+rendered  1 stories × 2 schemes · 0 finding(s)
+behaviour dialog contract · 0 finding(s)
+```
+
+Contracts are keyed by the ARIA pattern a component claims, so the requirements
+come from the pattern rather than from someone writing steps. Three are
+registered — `dialog`, `tabs`, `radiogroup` — and each ships a fixture that
+renders correctly and behaves wrongly: a dialog with no trap and no Escape, a
+tablist with three tab stops, a radio group built as N independent buttons.
+Each of those passes every markup, contrast and ARIA check.
+
+The real UI SDK components pass all three contracts, which is the strongest
+evidence so far for the bet in [ADR-0002](adr/0002-ui-sdk-as-component-substrate.md):
+the behaviour we are least able to verify by reading is behaviour the library
+actually gets right.
+
+**One bug, and it is the instructive kind.** The runner first *called* the
+scenario rather than rendering it as a component, so any hook inside threw, the
+page stayed blank, and the contract reported zero findings. It looked exactly
+like a pass. A scenario that fails to mount is now a P0 in its own right, and a
+missing scenario reports differently from a broken one.
+
+**Still uncovered:** `slider`'s keyboard contract. A test asserts no contract
+is registered for it, so the gap is visible rather than assumed.
+
 ### What M2 does not have
 
 **No agents.** This environment has no model API key, so `selectorAgent`,
