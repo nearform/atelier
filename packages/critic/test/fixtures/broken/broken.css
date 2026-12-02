@@ -1,0 +1,17 @@
+/* A deliberately broken component. Every defect here is one the rendered
+   checks must catch, and each is invisible to the source checks. */
+.at-broken {
+  display: inline-flex;
+  align-items: center;
+  /* 1. Target far below the 24px minimum. */
+  min-height: 12px;
+  padding: 0 2px;
+  border: 1px solid #cccccc;
+  /* 2. Light grey text on a white surface: about 1.6:1. */
+  background: #ffffff;
+  color: #bbbbbb;
+  font-size: 14px;
+}
+/* 3. focus-visible is styled identically to hover. */
+.at-broken:hover { background: #f0f0f0; }
+.at-broken:focus-visible { background: #f0f0f0; }

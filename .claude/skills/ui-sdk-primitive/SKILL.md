@@ -160,6 +160,15 @@ the wrong place. Checked by lint.
 **Per-entry imports.** `import { Button } from '@ui-sdk/react/button'` — there
 is no root import from `@ui-sdk/react`. React 19 or newer is required.
 
+**Never import a named props type.** UI SDK names them inconsistently: Button
+exports `ButtonProps`, Switch exports `SwitchOptions`, Checkbox exports none at
+all. Derive them instead, which is correct for every component and survives the
+library renaming anything:
+
+```ts
+export type ButtonProps = ComponentProps<typeof Base> & { variant?: Variant }
+```
+
 ## Adapters are templates, not generated code
 
 Adapters are emitted from `packages/forge-kit` templates. A model never writes

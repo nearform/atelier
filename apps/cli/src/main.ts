@@ -14,6 +14,7 @@ import {
   charterFromBrief, compile, emitContrastReport, emitCss, emitSpecimen, parseCharter,
 } from '@atelier/charter'
 import { checkCssTokens, contextFromCompiled, formatFinding } from '@atelier/critic'
+import { runComponent } from '@atelier/pipeline'
 
 const USAGE = `atelier — design system tooling
 
@@ -23,6 +24,9 @@ const USAGE = `atelier — design system tooling
   atelier charter compile <charter.json> [--out tokens.css]
   atelier specimen        <charter.json> [--out specimen.html]
   atelier check           <charter.json> <file.css...>
+
+  atelier component       <charter.json> "<brief>" [--out dir] [--package @scope/ui]
+                          [--skip-rendered]
 `
 
 function write(path: string, contents: string): void {
@@ -152,6 +156,31 @@ function check(argv: string[]): void {
   if (blocking > 0) process.exit(1)
 }
 
+async function component(argv: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      out: { type: 'string', default: 'design-system' },
+      package: { type: 'string', default: '@atelier/design-system' },
+      'skip-rendered': { type: 'boolean' },
+    },
+  })
+  const [charterPath, brief] = positionals
+  if (!charterPath || !brief) {
+    console.error('usage: atelier component <charter.json> "<brief>"')
+    process.exit(2)
+  }
+  const code = await runComponent({
+    charterPath,
+    brief,
+    outDir: values.out!,
+    packageName: values.package!,
+    skipRendered: values['skip-rendered'] === true,
+  })
+  process.exit(code)
+}
+
 const [command, sub, ...rest] = process.argv.slice(2)
 
 switch (command) {
@@ -165,6 +194,9 @@ switch (command) {
     break
   case 'check':
     check(sub ? [sub, ...rest] : [])
+    break
+  case 'component':
+    await component(sub ? [sub, ...rest] : [])
     break
   default:
     console.log(USAGE)

@@ -112,6 +112,11 @@ export function compile(charter: Charter): Compiled {
   tier1['--at-radius-2'] = { css: rem(charter.shape.card) }
   tier1['--at-radius-3'] = { css: rem(charter.shape.surface) }
   tier1['--at-radius-4'] = { css: `${charter.shape.full}px` }
+  // Focus-ring geometry is hairline geometry, like a border width: px is the
+  // honest unit. Tokenised so a consumer can theme the ring without reaching
+  // into component CSS.
+  tier1['--at-ring-width'] = { css: '2px' }
+  tier1['--at-ring-offset'] = { css: '2px' }
   const { durations, easing } = charter.motion
   tier1['--at-duration-1'] = { css: `${durations.instant}ms` }
   tier1['--at-duration-2'] = { css: `${durations.fast}ms` }
@@ -160,6 +165,9 @@ export function compile(charter: Charter): Compiled {
     '--at-weight-heading': 'var(--at-weight-3)',
     '--at-font-body': 'var(--at-family-sans)',
     '--at-font-mono': 'var(--at-family-mono)',
+
+    '--at-focus-ring-width': 'var(--at-ring-width)',
+    '--at-focus-ring-offset': 'var(--at-ring-offset)',
 
     '--at-measure': `${charter.typography.measure.max}ch`,
     '--at-target-min': rem(charter.constraints.targetSize.min),

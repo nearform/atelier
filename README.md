@@ -111,8 +111,9 @@ here, because that is what it is for.
 
 ## Status
 
-**M0 and M1 complete** (2026-12-02). The substrate is proven and the charter
-pipeline is built and tested.
+**M0, M1 and M2 complete** (2026-12-02). The substrate is proven, the charter
+pipeline is built, and the component pass generates a verified component end to
+end.
 
 ```bash
 atelier charter init --name Northwind --brand '#5b5bd6'
@@ -120,10 +121,24 @@ atelier charter compile charter.json --out tokens.css
 atelier specimen charter.json --out specimen.html
 ```
 
-`packages/charter` (209 tests) compiles a charter into three tiers of tokens
-with every contrast pair verified; `packages/critic` (23 tests) enforces token
-discipline; `apps/cli` drives both. M2 — one component end to end — is next on
-the [roadmap](docs/08-roadmap.md).
+```bash
+atelier component charter.json "Button: primary, secondary, ghost, danger"
+# plan → emit → static → typecheck → rendered → write
+# 24 stories × 2 schemes · 0 findings
+```
+
+| Package | What it does | Tests |
+| --- | --- | --- |
+| `charter` | Charter schema, OKLCH palettes, three-tier token compiler, contrast verification | 209 |
+| `critic` | Token discipline, plus rendered checks in Chromium via Playwright + axe | 27 |
+| `forge-kit` | The `ComponentPlan` contract, the shipped-primitive catalogue, emitters | 14 |
+| `pipeline` | plan → emit → check → write, shared by the CLI and the workflow | — |
+| `engine` | The `componentPass` Mastra workflow | 2 |
+
+**No agents yet.** This environment has no model API key, so the pass takes a
+*planner* interface with a deterministic implementation rather than four agent
+files that have never been run. See [the roadmap](docs/08-roadmap.md#m2--one-component-end-to-end-headless--complete-2026-12-02).
+M3 adds the model planner and the human-in-the-loop step.
 
 What M0 settled:
 

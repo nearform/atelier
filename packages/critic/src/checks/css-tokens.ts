@@ -13,6 +13,14 @@ export type TokenContext = {
   tier2: ReadonlySet<string>
   /** Units the charter permits, beside unitless zero. */
   allowedUnits: ReadonlySet<string>
+  /**
+   * Tier-3 tokens the component declares in its OTHER files.
+   *
+   * A component is several files — `tokens.css` declares the tier-3 names and
+   * `<name>.css` uses them — so checking a file in isolation reports every
+   * legitimate reference as a broken chain.
+   */
+  componentTokens?: ReadonlySet<string>
   file?: string
 }
 
@@ -147,7 +155,10 @@ export function checkCssTokens(css: string, context: TokenContext): Finding[] {
       }
 
       const resolves =
-        context.tier2.has(name) || declared.has(name) || !name.startsWith('--at-')
+        context.tier2.has(name) ||
+        declared.has(name) ||
+        context.componentTokens?.has(name) === true ||
+        !name.startsWith('--at-')
       if (!resolves) {
         findings.push({
           rule: 'token-chain',

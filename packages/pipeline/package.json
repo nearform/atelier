@@ -1,0 +1,19 @@
+{
+  "name": "@atelier/pipeline",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@atelier/charter": "workspace:*",
+    "@atelier/critic": "workspace:*",
+    "@atelier/forge-kit": "workspace:*"
+  }
+}

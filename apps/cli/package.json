@@ -12,6 +12,8 @@
   "dependencies": {
     "@atelier/charter": "workspace:*",
     "@atelier/critic": "workspace:*",
+    "@atelier/forge-kit": "workspace:*",
+    "@atelier/pipeline": "workspace:*",
     "zod": "^4.6.7"
   }
 }

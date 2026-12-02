@@ -66,18 +66,76 @@ them — the same lesson M0 taught about cross-framework rendering, in a new
 place. The three rules a rendered check must follow are in
 [06](06-critique-and-quality.md).
 
-## M2 — One component, end to end, headless (2 weeks)
+## M2 — One component, end to end, headless ✅ *complete, 2026-12-02*
 
-- [ ] `apps/engine`: `selectorAgent` (shipped vs bespoke), `behaviourAgent`,
-      `primitiveAgent`, `stylistAgent`, tools.
-- [ ] Both generation paths: configure a shipped primitive, and compose a
-      bespoke one. The shipped path first — it covers most components.
-- [ ] `componentPass` without the human step — generate, check, write.
-- [ ] `packages/forge-kit`: primitive template, React emitter, package scaffold.
-- [ ] `packages/critic`: rendered checks via Playwright + axe.
+- [x] `packages/forge-kit`: the `ComponentPlan` contract, the shipped-primitive
+      catalogue, a deterministic planner, and emitters for tokens, CSS, the
+      React adapter, stories, tests, `meta.json` and the package scaffold.
+- [x] `packages/critic`: rendered checks via Playwright + axe — contrast,
+      target size, focus-visible, content-visible, ARIA conformance.
+- [x] `packages/pipeline`: plan → emit → static → typecheck → rendered → write,
+      shared by the CLI and the workflow.
+- [x] `apps/engine`: the `componentPass` Mastra workflow over that pipeline,
+      with LibSQL storage.
+- [x] CLI: `atelier component`.
 
-**Exit criterion:** `atelier component "Button: primary, secondary, ghost"`
-produces a component that typechecks, passes every tier-1 check, and renders.
+**Exit criterion met.**
+
+```
+$ atelier component charter.json "Button: primary, secondary, ghost, danger"
+plan      Button · shipped · @ui-sdk/core/button
+          4 variants × 6 states, 19 tier-3 tokens
+emit      10 files
+static    0 finding(s)
+typecheck clean
+rendered  24 stories × 2 schemes · 0 finding(s)
+✓ Button written to out/system
+```
+
+Nothing reaches the output directory until every gate passes; the pass stages
+into a temp directory and moves only on success.
+
+### What M2 does not have
+
+**No agents.** This environment has no model API key, so `selectorAgent`,
+`behaviourAgent`, `primitiveAgent` and `stylistAgent` are *not* built. Writing
+four agent files that have never been run against a model would be guesswork
+dressed as progress.
+
+Instead the pass takes a **planner**: something that turns a brief into a
+`ComponentPlan`. The deterministic planner is implemented and is what every
+test and the demo above run on — the same role `charterFromBrief` plays for the
+system pass. An agent-backed planner is one more implementation of that
+interface, and the seam is where M3 adds it.
+
+That choice has a real benefit beyond this constraint: the pipeline, the
+emitters and every check are exercised on every commit with no model call,
+which is the rule docs/07 sets out anyway.
+
+**One recipe.** The catalogue knows button, switch and checkbox; the
+deterministic planner only has a styling recipe for Button. The planner says so
+and refuses rather than emitting something wrong. The bespoke path — proven to
+work by hand in M0 — has no deterministic planner at all, for the same reason:
+it cannot invent a state machine.
+
+### What M2 got wrong first
+
+- **The emitter imported a named props type.** `ButtonProps` exists; Switch
+  exports `SwitchOptions`; Checkbox exports none. A catalogue drift test caught
+  it before it shipped, and the adapter now derives props with
+  `ComponentProps<typeof Base>`, which is correct for all of them.
+- **A component is several files, and the checker read one at a time.**
+  `tokens.css` declares the tier-3 names, `button.css` uses them, so every
+  legitimate reference was reported as a broken chain — 16 false P0s. The check
+  context now carries the component's own token names.
+- **The browser's default focus ring masked a real defect.** The
+  focus-visible-vs-hover check compared full computed styles, and Chromium
+  draws its own ring on a focused control, so two *identically authored* states
+  looked different. The check now separates the UA ring from the author's
+  styles, and reports "no focus ring of its own" as a distinct P1.
+- **`outline-offset: 2px` was a token escape**, correctly. Focus-ring geometry
+  is now `--at-focus-ring-width` and `--at-focus-ring-offset` in the charter, so
+  a consumer can theme the ring without touching component CSS.
 
 ## M3 — The human in the loop (2 weeks)
 

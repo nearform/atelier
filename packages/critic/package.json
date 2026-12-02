@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -13,5 +14,15 @@
   "dependencies": {
     "@atelier/charter": "workspace:*",
     "postcss": "^8.5.34"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/react": "0.1.0-beta.23",
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.25.12",
+    "playwright": "^1.65.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

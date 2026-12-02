@@ -60,6 +60,19 @@ Four rules for writing one:
   every `token-escape`. It is folded in. If two rules can fire on one
   declaration, decide which one owns it.
 
+### The browser's own styles can hide a defect
+
+Chromium draws its *own* focus ring (`outline-style: auto`) on a focused
+control. A check that compares whole computed styles therefore sees
+focus-visible and hover as different even when the stylesheet says nothing
+about focus at all — the exact case worth reporting.
+
+Separate the UA ring from the author's styles and report three outcomes:
+identical authored styles with no ring of its own (**P0**), a ring that is only
+the browser default (**P1** — the indicator is not part of the system), and a
+real authored ring (pass). The same caution applies to any check comparing
+computed styles: ask what the UA contributes before trusting a difference.
+
 ### Measuring a rendered colour — three traps
 
 All three cost real time in M1, with a compiler that claimed everything passed.
