@@ -39,6 +39,7 @@ function input(overrides: Record<string, unknown> = {}) {
     skipRendered: true,
     maxRounds: 3,
     studioOrigin: 'http://localhost:3000',
+    system: 'Test',
     // No previewOrigin: these tests are about where the run stops, and
     // building three sandboxed documents to not look at is work for no one.
     ...overrides,

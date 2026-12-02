@@ -89,6 +89,7 @@ describe('the system pass', () => {
         skipRendered: true,
         maxRounds: 3,
         studioOrigin: 'http://localhost:3000',
+        system: 'Northwind',
       },
     })) as never as { status: string }
 

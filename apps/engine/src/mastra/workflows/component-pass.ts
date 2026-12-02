@@ -21,15 +21,10 @@ import {
   UNDERSTOOD_NOTES, applyNudges, interpretNotes, type Direction,
 } from '@atelier/forge-kit'
 import { runComponentPass, runFanOut, type FanOutResult } from '@atelier/pipeline'
+import { loadMemory, remember, saveMemory } from '@atelier/memory'
 import {
   PassInputSchema, PassOutputSchema, PassStateSchema, type PassState, type Rungs,
 } from './state.js'
-
-const DIRECTION_RUNGS: Record<string, Rungs> = {
-  quiet: { radius: 0, padding: 0, weight: 0, duration: 0 },
-  grounded: { radius: 1, padding: 1, weight: 1, duration: 1 },
-  expressive: { radius: 3, padding: 2, weight: 2, duration: 2 },
-}
 
 const describe = (rungs: Rungs): string => {
   const radius = ['square', 'softened', 'rounded', 'full-round'][rungs.radius] ?? 'rounded'
@@ -64,7 +59,6 @@ function previewFor(input: {
 function stateFromFanOut(
   base: Omit<PassState, 'payload' | 'rungsById' | 'labelsById' | 'done' | 'stalled' | 'failed' | 'diagnosis'>,
   result: FanOutResult,
-  rungsById: Record<string, Rungs>,
 ): PassState {
   if (!result.ok || !result.recommendation) {
     return {
@@ -121,8 +115,11 @@ function stateFromFanOut(
       note: result.distinctness?.note,
       understoodNotes: UNDERSTOOD_NOTES,
     },
+    // Taken from the fan-out, which knows what it actually planned. Looking
+    // them up by id against a fixed map is how a project ends up remembering
+    // a decision nobody made.
     rungsById: Object.fromEntries(
-      result.surviving.map((c) => [c.directionId, rungsById[c.directionId] ?? DIRECTION_RUNGS.grounded!]),
+      result.surviving.map((c) => [c.directionId, c.rungs]),
     ),
     labelsById: Object.fromEntries(
       result.surviving.map((c) => [c.directionId, { label: c.label, rationale: c.rationale }]),
@@ -153,6 +150,9 @@ const fanOut = createStep({
       ...inputData,
       artefactRoot: join(inputData.artefactRoot, 'round-1'),
       preview: previewFor(inputData),
+      memory: inputData.memoryPath
+        ? { path: inputData.memoryPath, system: inputData.system }
+        : undefined,
       log: (line) => void writer?.write?.({ type: 'progress', payload: { line } }),
     })
 
@@ -166,7 +166,6 @@ const fanOut = createStep({
         failure: undefined,
       },
       result,
-      DIRECTION_RUNGS,
     )
   },
 })
@@ -202,7 +201,8 @@ const decide = createStep({
     if (resumeData.action === 'accept-with-notes') {
       // Accept this one, nudged — not another round of three. If the notes
       // meant nothing to this planner, that is said rather than swallowed.
-      const current = inputData.rungsById[chosenId] ?? DIRECTION_RUNGS.grounded!
+      const current = inputData.rungsById[chosenId]
+      if (!current) return { ...inputData, done: true, chosenId, notes: undefined }
       const moved = applyNudges(current, nudges)
       return {
         ...inputData,
@@ -325,7 +325,6 @@ const decide = createStep({
         failure: undefined,
       },
       result,
-      nudgedById,
     )
   },
 })
@@ -404,6 +403,10 @@ const write = createStep({
         }
       : undefined
 
+    const rejected = Object.entries(inputData.rungsById)
+      .filter(([id]) => id !== inputData.chosenId)
+      .map(([id, rungs]) => ({ id, rungs }))
+
     const result = await runComponentPass({
       charterPath: inputData.charterPath,
       brief: inputData.brief,
@@ -413,6 +416,24 @@ const write = createStep({
       direction,
       log: (line) => void writer?.write?.({ type: 'progress', payload: { line } }),
     })
+
+    // Recorded only on success. A component that did not clear the gate is
+    // not a decision about taste, and remembering it would teach the project
+    // a preference nobody ever got to see.
+    if (result.ok && inputData.memoryPath && rungs) {
+      const loaded = loadMemory(inputData.memoryPath, inputData.system)
+      saveMemory(
+        inputData.memoryPath,
+        remember(loaded.memory, {
+          component: result.plan?.name ?? inputData.payload.component,
+          chosen: inputData.chosenId,
+          rungs,
+          rejected,
+          rounds: inputData.round,
+          notes: inputData.notes,
+        }),
+      )
+    }
 
     return {
       ok: result.ok,
@@ -449,4 +470,4 @@ export const componentPass = createWorkflow({
   .commit()
 
 export { PassInputSchema, PassOutputSchema }
-export const _internals = { describe, stateFromFanOut, DIRECTION_RUNGS }
+export const _internals = { describe, stateFromFanOut }

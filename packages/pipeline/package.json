@@ -16,7 +16,8 @@
     "@atelier/critic": "workspace:*",
     "@atelier/forge-kit": "workspace:*",
     "@atelier/contracts": "workspace:*",
-    "@atelier/preview": "workspace:*"
+    "@atelier/preview": "workspace:*",
+    "@atelier/memory": "workspace:*"
   },
   "devDependencies": {
     "vitest": "^3.2.7"

@@ -39,6 +39,18 @@ export const PassInputSchema = z.object({
    */
   previewOrigin: z.string().optional(),
   studioOrigin: z.string().default('http://localhost:3000'),
+
+  /**
+   * Where this project's past decisions live.
+   *
+   * Set it and the three offers re-centre on what has been chosen before, and
+   * each new decision is appended. Leave it unset and the pass behaves exactly
+   * as it did before memory existed — which is what every test that is not
+   * about memory wants.
+   */
+  memoryPath: z.string().optional(),
+  /** Which project the memory belongs to. Prevents applying another's taste. */
+  system: z.string().default('Atelier'),
 })
 
 export const PassStateSchema = PassInputSchema.extend({

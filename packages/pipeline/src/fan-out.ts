@@ -14,12 +14,17 @@ import { emitCss } from '@atelier/charter'
 import { buildPreview } from '@atelier/preview'
 import type { Charter, Compiled } from '@atelier/charter'
 import {
-  DIRECTIONS, planComponent, planDirections, type ComponentPlan, type Direction,
+  DIRECTIONS, planComponent, planDirections,
+  type ComponentPlan, type Direction, type Rungs,
 } from '@atelier/forge-kit'
 import {
   abstainingJudge, buildJudgeInput, type Finding, type Judge,
 } from '@atelier/critic'
 import type { Recommendation, Verdict } from '@atelier/contracts'
+import {
+  directionsFromPreference, loadMemory, recallPreference, rememberedRecommendation,
+  type Preference,
+} from '@atelier/memory'
 import { loadCharter } from './component-pass.js'
 import { stageAndCheck, toolingModules } from './stage.js'
 
@@ -27,6 +32,16 @@ export type Candidate = {
   directionId: string
   label: string
   rationale: string
+  /**
+   * The ladder position this option actually is.
+   *
+   * Carried rather than looked up by id. A caller that rebuilt it from a map
+   * of the catalogue's ids would silently get the wrong answer for any
+   * direction that did not come from the catalogue — a refinement, or one
+   * re-centred on what the project remembers — and would then record a
+   * decision nobody made.
+   */
+  rungs: Rungs
   plan: ComponentPlan
   /** P0 and P1. A candidate with any of these is dropped. */
   blocking: Finding[]
@@ -69,6 +84,16 @@ export type FanOutOptions = {
    * the CLI has a terminal, not an iframe.
    */
   preview?: { origin: string; root: string; frameAncestors?: string[] }
+  /**
+   * What this project has already decided.
+   *
+   * With history, the three offers re-centre on it — which is the only way a
+   * taste that sits between the catalogue's fixed points can ever be shown.
+   * Without, the catalogue's own directions are used and nothing changes.
+   * Explicit `directions` always win: a refinement round is steering, and
+   * memory must not quietly pull it back toward the average.
+   */
+  memory?: { path: string; system: string }
   log?: (line: string) => void
 }
 
@@ -83,6 +108,10 @@ export type FanOutResult = {
   recommendation?: Recommendation
   /** How much daylight there actually is between the options. */
   distinctness?: Distinctness
+  /** What the project's history suggested, when it was consulted. */
+  preference?: Preference
+  /** A memory file that existed but could not be used. Surfaced, not hidden. */
+  memoryWarning?: string
 }
 
 export type Distinctness = {
@@ -201,7 +230,31 @@ export async function runFanOut(opts: FanOutOptions): Promise<FanOutResult> {
   }
   const { charter, compiled }: { charter: Charter; compiled: Compiled } = loaded
 
-  const directions = opts.directions ?? DIRECTIONS
+  // Explicit directions beat memory beats the catalogue. A refinement round
+  // passes directions, and having memory drag it back toward the average
+  // would make "rounder" mean "rounder, mostly, unless you usually don't".
+  let preference: Preference | undefined
+  let memoryWarning: string | undefined
+  let remembered: Direction[] | undefined
+
+  if (!opts.directions && opts.memory) {
+    const loaded = loadMemory(opts.memory.path, opts.memory.system)
+    memoryWarning = loaded.warning
+    const recalled = recallPreference(loaded.memory)
+    if (recalled) {
+      preference = recalled
+      remembered = directionsFromPreference(recalled) ?? undefined
+      log(
+        `memory    ${recalled.samples} past decision(s) · offers re-centred on ` +
+          Object.entries(recalled.rungs)
+            .map(([axis, rung]) => `${axis} ${rung}`)
+            .join(', '),
+      )
+    }
+  }
+  if (memoryWarning) log(`memory    ${memoryWarning}`)
+
+  const directions = opts.directions ?? remembered ?? DIRECTIONS
   const fan = planDirections({ brief: opts.brief, compiled }, directions)
   if (!fan.ok) return { ok: false, reason: fan.reason, surviving: [], dropped: [] }
 
@@ -296,6 +349,7 @@ export async function runFanOut(opts: FanOutOptions): Promise<FanOutResult> {
 
       surviving.push({
         directionId: direction.id,
+        rungs: direction.rungs,
         previewUrl,
         previewError,
         label: direction.label,
@@ -343,7 +397,14 @@ export async function runFanOut(opts: FanOutOptions): Promise<FanOutResult> {
     displayName: baselinePlan.displayName,
     surviving: offered,
     dropped,
-    recommendation: recommend(offered),
+    // The remembered position leads, when it is still on the table. It is a
+    // record of what this project chose, never a claim that it is right.
+    recommendation:
+      preference && offered.some((c) => c.directionId === 'remembered')
+        ? { ...rememberedRecommendation(preference), basis: 'deterministic' as const }
+        : recommend(offered),
     distinctness,
+    preference,
+    memoryWarning,
   }
 }

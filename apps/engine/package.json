@@ -8,7 +8,8 @@
     "test": "vitest run",
     "dev": "tsx watch src/main.ts",
     "start": "tsx src/main.ts",
-    "mastra-studio": "mastra dev"
+    "mastra-studio": "mastra dev",
+    "measure": "tsx scripts/measure-memory.mts"
   },
   "dependencies": {
     "@atelier/charter": "workspace:*",
@@ -18,7 +19,8 @@
     "zod": "^4.6.7",
     "@atelier/contracts": "workspace:*",
     "@atelier/forge-kit": "workspace:*",
-    "@atelier/preview": "workspace:*"
+    "@atelier/preview": "workspace:*",
+    "@atelier/memory": "workspace:*"
   },
   "devDependencies": {
     "vitest": "^3.2.7",
