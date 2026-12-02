@@ -140,7 +140,41 @@ importers:
       '@atelier/forge-kit':
         specifier: workspace:*
         version: link:../forge-kit
+      '@atelier/preview':
+        specifier: workspace:*
+        version: link:../preview
     devDependencies:
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/preview:
+    dependencies:
+      '@atelier/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      esbuild:
+        specifier: ^0.25.12
+        version: 0.25.12
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      '@ui-sdk/core':
+        specifier: 0.1.0-beta.23
+        version: 0.1.0-beta.23
+      '@ui-sdk/react':
+        specifier: 0.1.0-beta.23
+        version: 0.1.0-beta.23(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.23)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      playwright:
+        specifier: ^1.65.1
+        version: 1.65.1
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
       vitest:
         specifier: ^3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1)

@@ -9,7 +9,9 @@
  * a tool loses someone's trust.
  */
 import { cpSync, mkdirSync, rmSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
+import { emitCss } from '@atelier/charter'
+import { buildPreview } from '@atelier/preview'
 import type { Charter, Compiled } from '@atelier/charter'
 import {
   DIRECTIONS, planComponent, planDirections, type ComponentPlan, type Direction,
@@ -19,7 +21,7 @@ import {
 } from '@atelier/critic'
 import type { Recommendation, Verdict } from '@atelier/contracts'
 import { loadCharter } from './component-pass.js'
-import { stageAndCheck } from './stage.js'
+import { stageAndCheck, toolingModules } from './stage.js'
 
 export type Candidate = {
   directionId: string
@@ -33,6 +35,10 @@ export type Candidate = {
   verdict: Verdict
   /** Where the emitted sources and screenshots were kept for the studio. */
   artefactDir: string
+  /** The sandboxed document, when previews were built. */
+  previewUrl?: string
+  /** Set when this option's preview could not be built. Shown, not hidden. */
+  previewError?: string
   /** How far this direction moved from the recipe's own values. */
   distanceFromBaseline: number
 }
@@ -52,6 +58,17 @@ export type FanOutOptions = {
   artefactRoot: string
   judge?: Judge
   directions?: Direction[]
+  /**
+   * Build a sandboxed preview per surviving option.
+   *
+   * `root` is the directory the preview server serves and `origin` is where
+   * it serves them — a *different* origin from the studio's, which is the
+   * actual security boundary (ADR-0007). `frameAncestors` is who may embed
+   * the result, and it is the caller's job to say: the pipeline has no idea
+   * where the studio lives. Omit the whole thing and no previews are built —
+   * the CLI has a terminal, not an iframe.
+   */
+  preview?: { origin: string; root: string; frameAncestors?: string[] }
   log?: (line: string) => void
 }
 
@@ -257,8 +274,30 @@ export async function runFanOut(opts: FanOutOptions): Promise<FanOutResult> {
         }),
       )
 
+      let previewUrl: string | undefined
+      let previewError: string | undefined
+      if (opts.preview) {
+        const built = await buildPreview({
+          componentDir: join(artefactDir, 'src', plan.name),
+          componentName: plan.name,
+          tokensCss: emitCss(compiled),
+          outDir: join(artefactDir, 'preview'),
+          modulesDir: toolingModules(),
+          frameAncestors: opts.preview.frameAncestors ?? ["'self'"],
+        })
+        previewError = built.error
+        if (!built.error) {
+          const path = relative(resolve(opts.preview.root), join(artefactDir, 'preview'))
+            .split(/[\\/]/)
+            .join('/')
+          previewUrl = `${opts.preview.origin.replace(/\/$/, '')}/${path}/index.html`
+        }
+      }
+
       surviving.push({
         directionId: direction.id,
+        previewUrl,
+        previewError,
         label: direction.label,
         rationale: direction.rationale,
         plan,

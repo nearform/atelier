@@ -28,6 +28,17 @@ export const PassInputSchema = z.object({
   artefactRoot: z.string(),
   skipRendered: z.boolean().default(false),
   maxRounds: z.number().int().min(1).default(MAX_AUTOMATIC_ROUNDS),
+
+  /**
+   * Where the sandbox is served from, and who may frame it.
+   *
+   * Both are the caller's to supply: the engine should not be guessing the
+   * studio's address, and a preview origin equal to the studio's would quietly
+   * undo the one boundary that does not depend on us (ADR-0007). Leave
+   * `previewOrigin` unset and no previews are built — the CLI has no iframe.
+   */
+  previewOrigin: z.string().optional(),
+  studioOrigin: z.string().default('http://localhost:3000'),
 })
 
 export const PassStateSchema = PassInputSchema.extend({

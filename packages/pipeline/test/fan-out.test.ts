@@ -144,4 +144,33 @@ describe('the fan-out', () => {
     expect(result.surviving).toHaveLength(0)
     expect(result.reason).toMatch(/No shipped primitive/)
   }, 180_000)
+
+  test('builds a sandboxed preview per option, addressed from the preview root', async () => {
+    const artefactRoot = join(dir, 'artefacts-preview')
+    const result = await runFanOut({
+      ...base,
+      brief: 'Button: primary',
+      artefactRoot,
+      skipRendered: true,
+      preview: {
+        origin: 'http://127.0.0.1:4311',
+        root: artefactRoot,
+        frameAncestors: ['http://localhost:3000'],
+      },
+    })
+
+    for (const candidate of result.surviving) {
+      expect(candidate.previewError).toBeUndefined()
+      expect(candidate.previewUrl).toBe(
+        `http://127.0.0.1:4311/${candidate.directionId}/preview/index.html`,
+      )
+      const html = readFileSync(
+        join(candidate.artefactDir, 'preview', 'index.html'),
+        'utf8',
+      )
+      // The studio, and nothing else — the pipeline is told, never guesses.
+      expect(html).toContain('frame-ancestors http://localhost:3000')
+      expect(html).toContain("connect-src 'none'")
+    }
+  }, 180_000)
 })

@@ -37,6 +37,10 @@ function input(overrides: Record<string, unknown> = {}) {
     packageName: '@test/ui',
     artefactRoot: join(dir, id, 'artefacts'),
     skipRendered: true,
+    maxRounds: 3,
+    studioOrigin: 'http://localhost:3000',
+    // No previewOrigin: these tests are about where the run stops, and
+    // building three sandboxed documents to not look at is work for no one.
     ...overrides,
   }
 }

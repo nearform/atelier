@@ -39,6 +39,27 @@ const describe = (rungs: Rungs): string => {
   return `${radius} corners, ${padding} density, ${weight} weight, ${motion} motion.`
 }
 
+/**
+ * The preview configuration, or nothing.
+ *
+ * Nothing is the right answer for the CLI and for tests: building three
+ * sandboxed documents to show in a terminal is work for no one.
+ */
+function previewFor(input: {
+  previewOrigin?: string
+  studioOrigin: string
+  artefactRoot: string
+}): { origin: string; root: string; frameAncestors: string[] } | undefined {
+  if (!input.previewOrigin) return undefined
+  return {
+    origin: input.previewOrigin,
+    root: input.artefactRoot,
+    // The studio, and nothing else. Not `'self'` as well: a preview that can
+    // frame another preview is a hole with no purpose.
+    frameAncestors: [input.studioOrigin],
+  }
+}
+
 /** Turn a fan-out result into the state the loop carries and the studio reads. */
 function stateFromFanOut(
   base: Omit<PassState, 'payload' | 'rungsById' | 'labelsById' | 'done' | 'stalled' | 'failed' | 'diagnosis'>,
@@ -86,6 +107,7 @@ function stateFromFanOut(
         id: c.directionId,
         label: c.label,
         rationale: c.rationale,
+        previewUrl: c.previewUrl,
         verdict: c.verdict,
         advisories: c.advisories,
       })),
@@ -130,6 +152,7 @@ const fanOut = createStep({
     const result = await runFanOut({
       ...inputData,
       artefactRoot: join(inputData.artefactRoot, 'round-1'),
+      preview: previewFor(inputData),
       log: (line) => void writer?.write?.({ type: 'progress', payload: { line } }),
     })
 
@@ -279,6 +302,7 @@ const decide = createStep({
       packageName: inputData.packageName,
       skipRendered: inputData.skipRendered,
       artefactRoot: join(inputData.artefactRoot, `round-${round}`),
+      preview: previewFor(inputData),
       directions: directionsFor(nudgedById, inputData.labelsById),
       log: (line) => void writer?.write?.({ type: 'progress', payload: { line } }),
     })
