@@ -19,11 +19,18 @@ export type PackageSpec = {
 export function emitPackage(spec: PackageSpec): EmittedFile[] {
   const { packageName, systemName, uiSdkVersion, components } = spec
 
+  // React at the bare subpath, every other framework under its own.
+  //
+  // Not export *conditions*: there is no standard condition that says "this
+  // consumer is a Vue app", and inventing one would mean every bundler in the
+  // world needs configuring before an import resolves. A subpath is boring,
+  // works everywhere, and is honest about what it gives you.
   const exportsMap: Record<string, string> = {
     './tokens.css': './src/tokens.css',
   }
   for (const name of components) {
     exportsMap[`./${name}`] = `./src/${name}/react.tsx`
+    exportsMap[`./vue/${name}`] = `./src/${name}/vue.ts`
   }
 
   return [
@@ -39,8 +46,21 @@ export function emitPackage(spec: PackageSpec): EmittedFile[] {
           peerDependencies: {
             '@ui-sdk/core': uiSdkVersion,
             '@ui-sdk/react': uiSdkVersion,
+            '@ui-sdk/vue': uiSdkVersion,
             react: '>=19',
             'react-dom': '>=19',
+            vue: '>=3.5',
+          },
+          // Everything but the core is optional. A package that ships two
+          // frameworks must not make a Vue app install React to use a button
+          // — the whole point of the primitive being framework-free is that
+          // you take the one you want and nothing else.
+          peerDependenciesMeta: {
+            '@ui-sdk/react': { optional: true },
+            '@ui-sdk/vue': { optional: true },
+            react: { optional: true },
+            'react-dom': { optional: true },
+            vue: { optional: true },
           },
           scripts: { typecheck: 'tsc --noEmit', test: 'vitest run' },
           devDependencies: { typescript: '^5.7.0', vitest: '^3.0.0' },
