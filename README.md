@@ -79,7 +79,7 @@ Read in this order.
 | [07 — Engineering Standards](docs/07-engineering-standards.md) | Conventions, testing, codegen rules, how generated code is validated |
 | [08 — Roadmap](docs/08-roadmap.md) | Milestones, what we build first, open questions |
 | [09 — M0 findings](docs/09-m0-findings.md) | **What the substrate spike actually proved**, and what it corrected |
-| [ADRs](docs/adr/) | Twelve decisions, each with context, alternatives and consequences |
+| [ADRs](docs/adr/) | Seventeen decisions, each with context, alternatives and consequences |
 
 ## Skills
 
@@ -111,9 +111,9 @@ here, because that is what it is for.
 
 ## Status
 
-**M0, M1 and M2 complete** (2026-12-02). The substrate is proven, the charter
-pipeline is built, and the component pass generates a verified component end to
-end.
+**M0 through M3 complete** (2026-12-02). The substrate is proven, the charter
+pipeline is built, the component pass generates verified components, and the
+human-in-the-loop studio runs end to end.
 
 ```bash
 atelier charter init --name Northwind --brand '#5b5bd6'
@@ -123,9 +123,24 @@ atelier specimen charter.json --out specimen.html
 
 ```bash
 atelier component charter.json "Button: primary, secondary, ghost, danger"
-# plan → emit → static → typecheck → rendered → write
+# plan → emit → static → typecheck → rendered → behaviour → write
 # 20 stories × 2 schemes · 0 findings
 ```
+
+```bash
+atelier directions charter.json "Button: primary, secondary"
+# three takes on one component, each through the full gate
+atelier component charter.json "Button: primary, secondary" --direction expressive
+```
+
+```bash
+pnpm dev     # engine on :4111, previews on :4312, studio on :3000
+```
+
+The studio shows the three directions as cards with **live previews**, each one
+an iframe on a separate origin running the code that was actually generated.
+You pick one, ask for changes in a small vocabulary, or take the best attempt
+when the loop admits it is stuck.
 
 Eight components generate clean today — **Button, Switch, Checkbox, Input,
 Tabs, RadioGroup, Slider, Dialog** — covering the three compositions a design
@@ -134,27 +149,41 @@ arranges) plus parts nested inside parts, four-level structures, and roots that
 render no element at all.
 
 Behaviour is checked too, not just markup. A component that **claims** an ARIA
-pattern is driven against that pattern's contract — a modal must trap focus and
+pattern is driven against that pattern's contract: a modal must trap focus and
 return it, Escape must dismiss, a tablist must have one tab stop, a slider's
-arrows must step. Contracts exist for `dialog`, `tabs`, `radiogroup` and
-`slider`; each ships a fixture that renders correctly and behaves wrongly,
+arrows must step, a button must answer to Space *and* Enter, a switch's
+`aria-checked` must follow its styling. Every pattern in the catalogue has a
+contract, and each ships a fixture that renders correctly and behaves wrongly —
 because a contract that never fires looks exactly like one that passes.
-
-> Still uncovered: `button`, `switch`, `checkbox`, `textbox`. Their keyboard
-> behaviour is largely native, which is why they are last rather than never.
 
 | Package | What it does | Tests |
 | --- | --- | --- |
 | `charter` | Charter schema, OKLCH palettes, three-tier token compiler, contrast verification | 209 |
-| `critic` | Token discipline, plus rendered checks in Chromium via Playwright + axe | 27 |
-| `forge-kit` | The `ComponentPlan` contract, the shipped-primitive catalogue, emitters | 14 |
-| `pipeline` | plan → emit → check → write, shared by the CLI and the workflow | — |
-| `engine` | The `componentPass` Mastra workflow | 2 |
+| `contracts` | The schemas that cross the studio/engine boundary: decisions, verdicts, findings | 9 |
+| `critic` | Token discipline, rendered checks in Chromium via Playwright + axe, behavioural contracts | 58 |
+| `forge-kit` | The `ComponentPlan` contract, the catalogue, design directions, emitters | 47 |
+| `preview` | esbuild → a sandboxed document on its own origin, and a server that refuses everything else | 10 |
+| `pipeline` | plan → emit → check → write, and the three-direction fan-out | 9 |
+| `engine` | The `componentPass` workflow, its suspensions, and the narrow API the studio calls | 17 |
+| `studio` | Next.js: session view, choice cards, live preview, resume | 8 |
+| `cli` | `charter`, `specimen`, `check`, `component`, `directions` | 6 |
 
-**No agents yet.** This environment has no model API key, so the pass takes a
-*planner* interface with a deterministic implementation rather than four agent
-files that have never been run. See [the roadmap](docs/08-roadmap.md#m2--one-component-end-to-end-headless--complete-2026-12-02).
-M3 adds the model planner and the human-in-the-loop step.
+**Still no agents.** This environment has no model API key, so rather than
+write five agent files that have never been run against a model, M3 built the
+**seams**: a `Judge` interface whose instructions are the rubric from docs/06,
+and a fan-out that takes its directions as an argument. Both are one
+implementation away.
+
+What that costs is stated rather than hidden: with no judge configured, tier 2
+**abstains**. It does not estimate a score from things it can count, because a
+number like that reads exactly like judgement and carries none. The
+recommendation ranks on countable facts and says so, and the studio heads it
+*"Listed first"* rather than *"Recommended"*.
+See [ADR-0016](docs/adr/0016-the-judge-abstains.md).
+
+Every one of the 373 tests runs with no model call, which is
+[docs/07](docs/07-engineering-standards.md)'s rule that a model call never
+gates a pull request.
 
 What M0 settled:
 
@@ -179,6 +208,13 @@ What M0 settled:
 3. **UI SDK has no design-token system.** That gap is Atelier's job, which is
    why the Charter and the token compiler are first-class.
    [ADR-0006](docs/adr/0006-tokens-as-compiled-artifact.md)
-4. **The LLM judge is still unmeasured.** M0 called no models. Whether the judge
-   is stable enough to drive a refine loop is untested and needs a golden set
-   before M3.
+4. **The LLM judge is still unmeasured.** Nothing here has called a model.
+   Whether the judge is stable enough to drive a refine loop is untested and
+   needs a golden set before it is trusted to rank anything. Until then it
+   abstains, which is a smaller claim and an honest one.
+5. **The direction axes are four.** Radius, density, weight, motion. A
+   component whose character lives elsewhere gets a weak fan-out — a Switch's
+   three directions differ by one of its seventeen tokens. The fan-out measures
+   this and says so rather than presenting a non-choice as a choice, which is
+   mitigation, not a fix.
+   [ADR-0015](docs/adr/0015-directions-are-ladder-positions.md)

@@ -118,6 +118,8 @@ later "this component predates the type-scale change" report possible.
 │ --at-text      --at-text-muted       --at-text-on-accent    │
 │ --at-border    --at-border-strong    --at-focus-ring        │
 │ --at-radius-control   --at-gap-tight   --at-duration-fast   │
+│ --at-fill      --at-control-md       --at-width-md          │
+│ --at-pad-snug-x  --at-pad-control-x  --at-pad-roomy-x       │
 │                                                             │
 │   Components MAY reference these.                           │
 └─────────────────────────────────────────────────────────────┘
@@ -140,6 +142,18 @@ later "this component predates the type-scale change" report possible.
 > was simply wrong about what a palette is. The real invariants are: 1–8
 > monotonic, 10 further than 9, 11 further than both 8 and 10, 12 further than
 > 11. ([M1](09-m0-findings.md) and `packages/charter`'s `checkRamp`.)
+
+> **Tier 2 has grown three times, and always for the same reason.** A
+> component reached past it, the `token-escape` check said so, and the gap was
+> real rather than the component being careless. M2 added neutral *fills* and
+> control *dimensions* — a switch track is neither a surface nor a border, and
+> a track height is not a gap. M3 added a **density ladder**,
+> `--at-pad-snug-*` and `--at-pad-roomy-*`, because three design directions for
+> one component differ most visibly in how much air a control carries, and
+> reaching into `--at-space-N` for it is the same tier-1 escape in new clothes.
+>
+> Growing tier 2 when a real need appears is the system working. Letting a
+> component reach into tier 1 "just this once" is the system ending.
 
 Three rules, each a check in `packages/critic`:
 

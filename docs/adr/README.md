@@ -23,3 +23,6 @@ once accepted; a changed mind produces a new record that supersedes the old one.
 | [0012](0012-oklch-colour-model.md) | Palettes are authored and stored in OKLCH | Accepted |
 | [0013](0013-prefer-shipped-primitives.md) | Prefer a shipped primitive; compose behaviours only when none fits | Accepted |
 | [0014](0014-multi-framework-export-confirmed.md) | Multi-framework export confirmed; probes become correctness tests | Accepted |
+| [0015](0015-directions-are-ladder-positions.md) | A design direction is a position on a ladder, not a set of values | Accepted |
+| [0016](0016-the-judge-abstains.md) | With no judge configured, tier 2 abstains rather than scores | Accepted |
+| [0017](0017-narrow-engine-api.md) | The studio talks to a narrow API, not a generic workflow server | Accepted |

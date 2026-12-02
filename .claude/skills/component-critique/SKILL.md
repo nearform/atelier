@@ -100,9 +100,51 @@ options beat three where one is broken. Showing someone an inaccessible
 component and asking them to judge it spends their attention on a question the
 machine already answered.
 
+### Behaviour is a separate question from markup
+
+A component that **claims** an ARIA pattern is driven against that pattern's
+contract. Attributes are what `aria-conformance` checks; this is what the
+pattern requires the component to *do*, and nothing that reads markup can see
+it.
+
+| Pattern | What the contract drives |
+| --- | --- |
+| `dialog` | Opens by keyboard, focus moves in, a backdrop exists, focus is trapped, Escape dismisses, focus returns |
+| `tabs` | One tab stop, arrows traverse, a disabled tab stays reachable |
+| `radiogroup` | One tab stop, arrows move *and* select |
+| `slider` | Arrows step symmetrically, Home and End jump, the range is never exceeded |
+| `button` | Space **and** Enter both activate it |
+| `switch` / `checkbox` | Space toggles both ways, and the accessible state follows the visible one |
+| `textbox` | It takes typed input and holds what was typed |
+
+Two of these are not the obvious check, and the difference matters:
+
+- **Activation is observed by listening for `click`**, not by asking the
+  component to report it. A real `<button>` synthesises a click from both keys;
+  a div with an onClick never sees one. The discriminator needs no cooperation
+  from the thing under test.
+- **A toggle is checked twice, by two means.** Space, for whether it can be
+  operated at all; then a click, for whether `aria-checked` follows the
+  styling. A control that flips `data-checked` and never updates `aria-checked`
+  looks like it works — a mouse user watches it move, a screen-reader user is
+  told "off" all session. Two defects, reported separately.
+
+**Write the failing fixture first.** A contract that never fires is
+indistinguishable from one that passes. Every contract here ships a component
+that renders correctly, passes axe and contrast, and is broken.
+
 ## Tier 2 — the rubric
 
 Three axes, 0–10, judged on the rendered component across its state matrix.
+
+> **If there is no judge, there is no score.** The abstaining implementation
+> returns a verdict with *no scores on it at all* — a union arm, not optional
+> fields — so nothing can read a fabricated 7. Scoring "hierarchy" out of ten
+> from things that can be counted would read exactly like judgement and carry
+> none, which is the rule at the top of this skill applied to ourselves. An
+> abstention never clears the quality floor, the recommendation declares its
+> basis, and a UI shows an absence as an absence rather than a dash where a
+> number goes. See `docs/adr/0016-the-judge-abstains.md`.
 
 ### Hierarchy — *does my eye go to the right place?*
 

@@ -77,6 +77,22 @@ atelier/
   .claude/skills/
 ```
 
+> **Amended by M3.** Two things in the drawing above are now different in the
+> code, both deliberately.
+>
+> The studio does **not** reach the engine through `@mastra/client-js` on
+> `:4111`. It calls three endpoints in `apps/engine/src/server.ts` — start,
+> read, resume — where both ends parse `@atelier/contracts`, so a payload
+> mismatch between the two services is a 400 with the Zod issues in it rather
+> than a card that renders blank. Mastra still owns the suspension, the
+> snapshot, the storage and the resume, and `mastra dev` is still how you get
+> Mastra Studio's graph and time-travel replay.
+> See [ADR-0017](adr/0017-narrow-engine-api.md).
+>
+> The decision step is `choose-direction`, not `chooseVariant`. A *variant* is
+> a button's primary and ghost, inside one plan; a *direction* is a whole plan.
+> See [08 — Roadmap](08-roadmap.md).
+
 Why two apps rather than one Next.js app with the agents inside it: the agent
 workflows are long-running and stateful, and Next.js route handlers are a hostile
 environment for that. Mastra's own server already gives us durable runs, SSE
@@ -109,9 +125,9 @@ studio                     engine                      packages
   │                          ├─ step: buildPreviews ───────┼─▶ preview
   │◀── SSE: variants ready ──┤                            │   bundle per variant
   │                          │                            │
-  │                          ├─ step: chooseVariant        │
+  │                          ├─ step: chooseDirection      │
   │                          │   → suspend({ kind:        │
-  │                          │      'choose-variant',     │
+  │                          │      'choose-direction',   │
   │                          │      variants, verdicts }) │
   │                          │   [snapshot persisted]     │
   │◀── status: suspended ────┤                            │

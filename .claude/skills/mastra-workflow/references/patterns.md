@@ -43,7 +43,7 @@ Every suspension carries a `kind` literal. The studio switches on it.
 ```ts
 type SuspendPayload =
   | { kind: 'choose-look';     looks: LookCard[];       recommendation: Rec }
-  | { kind: 'choose-variant';  variants: VariantCard[]; recommendation: Rec }
+  | { kind: 'choose-direction'; directions: DirectionCard[]; recommendation: Rec }
   | { kind: 'refine-stalled';  round: number; attempts: Attempt[]; diagnosis: Finding[] }
   | { kind: 'confirm-write';   files: FileSummary[] }
 ```
@@ -52,6 +52,11 @@ Adding a decision is a new member plus a card component. The studio never learns
 anything about the workflow's shape, and the workflow never learns anything
 about the UI.
 
+A *direction* is a whole component plan — its own shape language, density,
+weight and motion. A *variant* is a button's primary and ghost, which live
+inside one plan and ship together. Keeping the two words apart in the payload
+is what stops a studio rendering the wrong list.
+
 ## Resume from anywhere
 
 The studio is stateless with respect to a run. On load it fetches the run by id
@@ -59,7 +64,7 @@ and renders whatever the snapshot says.
 
 ```ts
 const run = await workflow.createRun({ runId })   // recover from storage
-await run.resume({ step: 'choose-variant', resumeData })
+await run.resume({ step: 'choose-direction', resumeData })   // step id === kind
 ```
 
 This is what makes "close the laptop, come back tomorrow" work, and it is why no

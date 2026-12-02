@@ -67,16 +67,18 @@ Every human decision is a suspension. Never a websocket, never in-memory state.
 See `docs/adr/0005-human-in-the-loop-via-workflow-suspend.md`.
 
 ```ts
-suspendSchema: z.object({
-  kind: z.literal('choose-variant'),      // the discriminator the studio switches on
-  variants: z.array(VariantCard),
-  recommendation: z.object({ variantId: z.string(), reason: z.string() }),
-}),
-resumeSchema: z.object({
-  action: z.enum(['accept', 'accept-with-notes', 'revise-all']),
-  variantId: z.string().optional(),
-  notes: z.string().optional(),
-}),
+suspendSchema: ChooseDirectionSuspendSchema,   // from @atelier/contracts
+resumeSchema: ChooseDirectionResumeSchema,
+
+// where the suspend schema is, in essence:
+//   kind: z.literal('choose-direction')       the discriminator the studio switches on
+//   directions: z.array(DirectionCardSchema)
+//   dropped: z.array(DroppedDirectionSchema)  told, not quietly shown two
+//   recommendation: { directionId, reason, basis: 'judge' | 'deterministic' }
+// and the resume schema:
+//   action: z.enum(['accept', 'accept-with-notes', 'revise-all'])
+//   directionId?: string
+//   notes?: string
 
 execute: async ({ inputData, resumeData, suspend }) => {
   if (!resumeData) {
@@ -91,6 +93,18 @@ Rules for a decision point:
 - **`kind` is a literal and it is required.** The studio switches on it to pick
   a card component. A new kind of decision is a new `suspendSchema` variant plus
   a card — never a change to the workflow in the studio.
+- **Name the step after the `kind`.** `choose-direction` the decision is raised
+  by `choose-direction` the step, so resuming never needs a lookup table that
+  can drift out of date.
+- **The schemas live in `@atelier/contracts`**, not beside the step. Both
+  services parse the same ones, so a mismatch is a 400 with the Zod issues in
+  it rather than a card that renders blank.
+- **A step either asks or answers, never both.** A step runs twice around a
+  suspension — once before, once with `resumeData`. Calling `suspend()` a
+  *second* time in the answering half makes the resume ambiguous; raise a flag
+  and let a later step suspend instead. Do the expensive work (a re-plan, a
+  re-render) in the answering half, so someone returning to a waiting run gets
+  the question instantly.
 - **The payload carries everything needed to render.** The studio holds no
   workflow state and must not have to fetch anything to draw the decision.
 - **Always include a recommendation with a reason.** Three options and no
@@ -201,13 +215,13 @@ and outputs, and **time-travel replay of a suspended run** — which is how you
 debug a decision point without re-running six model calls to get back to it.
 
 For a suspended run: `result.status === 'suspended'` and `result.suspended` is
-an array of step *paths* — `[['choose-variant']]`, or `[['nested', 'step']]` for
+an array of step *paths* — `[['choose-direction']]`, or `[['nested', 'step']]` for
 a nested workflow.
 
 **`result.suspendPayload` is keyed by step id**, not the bare payload:
 
 ```ts
-// { "choose-variant": { kind: "choose-variant", variants, recommendation } }
+// { "choose-direction": { kind: "choose-direction", directions, recommendation } }
 const path = result.suspended[0]
 const payload = result.suspendPayload[path[path.length - 1]]
 switch (payload.kind) { /* … */ }

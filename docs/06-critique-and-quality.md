@@ -107,8 +107,11 @@ strand a keyboard user behind it.
 
 **A component opts in by claiming a pattern.** The claim in its plan selects
 the contract, so claiming `dialog` and not trapping focus is a broken claim
-rather than a missing feature. Contracts registered today: `dialog`, `tabs`,
-`radiogroup`, `slider`.
+rather than a missing feature. Every pattern the catalogue claims now has one:
+`dialog`, `tabs`, `radiogroup`, `slider`, `button`, `switch`, `checkbox`,
+`textbox`. The registry still returns nothing for a pattern nobody has written
+a contract for — otherwise adding a component with a new pattern would silently
+look like a pass.
 
 Each is the behaviour that pattern's users depend on and that nothing else in
 the suite can see:
@@ -119,6 +122,32 @@ the suite can see:
 | `tabs` | One tab stop, arrows traverse, a disabled tab stays reachable but unselectable, one Tab leaves the list |
 | `radiogroup` | One tab stop, arrows move *and* select, one Tab leaves the group |
 | `slider` | Arrows step symmetrically, Home and End jump to the ends, the declared range is never exceeded |
+| `button` | Space **and** Enter both activate it |
+| `switch` | Space toggles it both ways, and the accessible state follows the visible one |
+| `checkbox` | The same, in both directions — a toggle that only goes on is still broken |
+| `textbox` | It takes typed input, and holds what was typed |
+
+The last four read like nothing — one key each, and the platform does it for
+free. That is exactly what made them easy to leave until last, and it is not
+what makes them safe. `<div role="button" tabindex="0" onClick>` is in half the
+component libraries on npm: right role, right tab stop, an accessible name, a
+focus ring, perfect with a mouse, and Space scrolls the page.
+
+Two of them are worth describing, because the check is not the obvious one.
+
+**Button activation is observed by listening for `click`**, not by asking the
+component to report an activation. A real `<button>` synthesises a click from
+both Space and Enter; an element with only a click handler never sees one. The
+discriminator needs no cooperation from the thing under test, which is what
+makes it a contract rather than a convention.
+
+**A switch is checked twice, by two different means.** Space, for whether it
+can be operated at all — and then a click, for whether `aria-checked` follows
+the styling. A toggle that flips `data-checked` so the CSS can restyle it and
+never updates `aria-checked` *looks* like it works: a sighted mouse user
+watches the track slide, and a screen-reader user is told "off" for the rest of
+the session. Two separate defects, reported separately, so a missing keyboard
+handler does not mask the quieter one.
 
 The specimen and the interaction scenario are **different renderings on
 purpose**. A specimen is arranged to be looked at beside other components, so a
@@ -163,7 +192,7 @@ attempts one deterministic repair — raise a lightness step, swap a semantic
 token, add the missing attribute — re-checks, and drops the variant if it still
 fails.
 
-This is why `chooseVariant` sometimes shows two options instead of three. Two
+This is why `choose-direction` sometimes shows two options instead of three. Two
 real options beat three where one is broken, and showing a user something
 inaccessible and asking them to judge it wastes their attention on a question
 the machine already answered.
@@ -171,6 +200,38 @@ the machine already answered.
 ## Tier 2 — the rubric
 
 Three axes, 0–10, judged on the rendered component across its state matrix.
+
+### When there is no judge, there is no score
+
+The judge is an interface with two implementations, and the one used when no
+model is configured **abstains**. It does not estimate.
+
+This is ADR-0008's own rule turned on us. A heuristic that scored "hierarchy"
+out of ten from things that can be counted — token count, finding count, how
+far a direction departs from the recipe — would populate every card and mean
+nothing, and it would read exactly like the judgement it is standing in for.
+
+So the verdict is a union, not an object with optional scores:
+
+```ts
+{ source: 'judge',     hierarchy, clarity, craft, score, reason, findings }
+{ source: 'abstained', reason, findings }
+```
+
+There is no field on the abstaining arm to read a fabricated 7 from. Three
+consequences follow, and all three are deliberate:
+
+- **An abstention never clears the quality floor.** Auto-acceptance requires a
+  judgement; without one the decision belongs to the person, which is the whole
+  reason the run suspends.
+- **The recommendation declares its basis.** `deterministic` means an ordering
+  by countable facts, and the reason text says so in words.
+- **The studio renders an absence as an absence** — a different shape, not a
+  dash where a number goes, and headed "Listed first" rather than
+  "Recommended". A dash in the number's slot reads as *judged, and it scored
+  nothing*, which is a claim nobody made.
+
+See [ADR-0016](adr/0016-the-judge-abstains.md).
 
 ### Hierarchy — *does my eye go to the right place?*
 

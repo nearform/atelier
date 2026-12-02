@@ -276,16 +276,172 @@ invent a state machine.
   is now `--at-focus-ring-width` and `--at-focus-ring-offset` in the charter, so
   a consumer can theme the ring without touching component CSS.
 
-## M3 — The human in the loop (2 weeks)
+## M3 — The human in the loop ✅ *complete, 2026-12-02*
 
-- [ ] `criticAgent` as a Mastra scorer; the full rubric.
-- [ ] Variant fan-out, P0 gate, recommendation.
-- [ ] `chooseVariant` suspension; `refine` loop with its three-round cap.
-- [ ] `packages/preview`: esbuild bundling into the sandboxed origin.
-- [ ] `apps/studio`: session view, choice cards, live preview, resume.
+- [x] Variant fan-out, P0 gate, recommendation — `packages/pipeline`.
+- [x] `chooseDirection` suspension; `refine` loop with its three-round cap.
+- [x] `packages/preview`: esbuild bundling into the sandboxed origin.
+- [x] `apps/studio`: session view, choice cards, live preview, resume.
+- [x] The full rubric, behind a judge seam. **Not** a `criticAgent` — see
+      "what M3 does not have", below.
 
-**Exit criterion:** a person designs a combobox by making three choices, and the
-result is better than what M2 produced unattended.
+**Exit criterion partly met.** A person designs a component by making a choice
+between three real, checked options, in a browser, and the result is written to
+their package. Whether it is *better than M2 produced unattended* cannot be
+shown here, because the thing that would make it better is the judge, and this
+environment has no model API key. What is finished is the loop around it.
+
+```
+$ atelier directions out/charter.json "Button: primary, secondary, ghost"
+fan-out   3 directions · Button
+gate      3 of 3 directions cleared
+distinct  5 token(s) differ across 3 option(s)
+
+→ grounded     Softened corners, standard control density, emphasis weight.
+  quiet        Square edges, snug density, body weight, motion you do not notice.
+  expressive   Full-round shapes, roomy padding, heading weight.
+
+Grounded carries 0 advisory finding(s) and departs least from the charter's own
+values (1 of 19 tokens changed). No tier-2 judge ran, so this is an ordering by
+countable facts, not taste — the design decision is yours.
+```
+
+### A direction is not a variant
+
+docs/04 called the decision `chooseVariant`. It is `choose-direction` in code,
+because by M2 "variant" already meant something concrete: a button's primary,
+secondary, ghost and danger, which live inside one plan and ship together. A
+**direction** is a whole plan — one reading of the component, with its own
+shape language, density, weight and motion, and all those variants inside it.
+You choose a direction; you keep every variant. Two meanings of one word in one
+payload is how a studio renders the wrong list.
+
+Directions are **positions on ladders** rather than maps of token values
+([ADR-0015](adr/0015-directions-are-ladder-positions.md)). Every rung is a
+tier-2 token, asserted against the compiled charter — so `token-escape` holds
+by construction rather than by the planner remembering. More importantly, the
+refine loop needs to *move*: "rounder" is a step, and the top of the ladder is
+a clamp the loop can detect and explain.
+
+The charter gained a density axis for it — `--at-pad-snug-*` and
+`--at-pad-roomy-*` — which is the same gap the switch and checkbox exposed for
+sizes in M2. The token-chain test caught the first attempt reaching for an
+`--at-space-5` that does not exist.
+
+### Three ways the loop stops, and they are not the same
+
+| Stop | What happened |
+| --- | --- |
+| Out of rounds | Three automatic rounds, the cap ([ADR-0011](adr/0011-bounded-refinement-loop.md)) |
+| Out of scale | Every option is already as square as the radius ladder goes. Rounds remain; there is nowhere to go |
+| Nothing to act on | "More like Stripe" is not a word this planner moves on, so it stops **immediately** rather than charging a round to re-render the same three options |
+
+All three hand back a `refine-stalled` suspension carrying what was tried — a
+question, not an error. Saying "the cap" for the second or third would be a
+lie, and the user would act on it.
+
+`accept-with-notes` is its own thing: this one, nudged, done — not another
+round of three. And the notes box lists the words the planner acts on, because
+one that silently ignores what you typed is worse than one that admits its
+vocabulary.
+
+### What the fan-out found out about itself
+
+**All three directions clear the real accessibility gate** on Button, Input,
+Switch and Tabs. Varying shape, density, weight and motion does not cost the
+floor, which was not obvious beforehand.
+
+**A Switch's three directions differ by one of seventeen tokens.** Its radius
+is structural — a switch is a pill, and squaring it off makes it a checkbox —
+and it has no padding or weight surface. Three near-identical cards is a worse
+failure than showing two: it spends someone's attention on a decision that does
+not exist, and teaches them the choices here are theatre. Distinctness is now
+measured and said out loud, and directions that produce identical output
+collapse to a single option.
+
+### Tier 2 abstains
+
+There is no model API key here, so the judge does not score. It **abstains** —
+and `VerdictSchema` is a union with no scores on that arm, so there is no field
+to read a fabricated 7 from ([ADR-0016](adr/0016-the-judge-abstains.md)).
+
+That is not a stopgap, it is ADR-0008's own rule applied to ourselves: a
+heuristic that scored "hierarchy" out of ten from things it can count would
+read exactly like judgement and carry none. The recommendation ranks on
+countable facts instead and says so, the studio heads it **"Listed first"**
+rather than **"Recommended"**, and an abstention never clears the quality
+floor — auto-acceptance requires a judgement, and without one the decision
+belongs to the person.
+
+### The sandbox, and a fixture that tries to break out
+
+`packages/preview` builds each option into a document served from its own
+origin, with a CSP that denies by default. Nothing is inlined, so `script-src`
+and `style-src` are `'self'` rather than `'unsafe-inline'` — the difference
+between a policy and a gesture.
+
+The fixture is the point. `hostile/` runs code at module scope, fetches the
+document's cookies to another host on mount, and reaches for
+`window.parent.document`. It renders a perfectly ordinary button, which is
+exactly why nobody would notice. Each attempt fails somewhere a test can see:
+
+- The build never evaluates it — a canary set at module scope is still unset
+  in the building process afterwards, and the hostile source sits inert in the
+  output.
+- The fetch is refused by `connect-src 'none'`, the page reports the violation,
+  and Playwright sees zero requests leave.
+- Framed from another origin, `window.parent.document` throws; framed from an
+  origin the policy does not name, it never loads at all.
+
+**The traversal test found a real hole in our own preview server.** It
+stripped `..` segments before resolving, so `/../../etc/passwd` became
+`previews/etc/passwd` — a different file from the one requested, served with a
+200 and no sign anything was wrong. `normalize` does the same unaided, because
+`/..` on an absolute path is just `/`. Treating the URL as relative to the root
+is what makes the `..` survive to fail the containment check. Refuse; do not
+quietly serve something else.
+
+### What M3 does not have
+
+**Still no agents.** `selectorAgent`, `behaviourAgent`, `primitiveAgent`,
+`stylistAgent` and `criticAgent` are not built, for the same reason as in M2:
+writing five agent files that have never been run against a model is guesswork
+dressed as progress. What M3 added is the **seam** — a `Judge` interface with
+the rubric already written as its instructions, and `planDirections` taking
+directions as an argument. Both are one implementation away.
+
+**No streamed progress.** The workflow writes progress lines to the run's
+stream and nothing consumes them. For a three-direction rendered pass that is
+thirty to sixty seconds of a studio saying "generating"
+([ADR-0017](adr/0017-narrow-engine-api.md)).
+
+**No elevation axis.** The obvious fifth direction axis, and the charter has no
+elevation tokens to build it from.
+
+### All eight patterns now have a behavioural contract
+
+`button`, `switch`, `checkbox` and `textbox` were the four left behind. Their
+keyboard behaviour being "mostly native and mostly one key" is what made them
+easy to defer; it is not what makes them safe. Every fixture renders correctly,
+passes axe, passes contrast, and is broken:
+
+| Fixture | What it does |
+| --- | --- |
+| A div that thinks it is a button | Right role, right tabindex, a name, a focus ring, a click handler perfect with a mouse. Press Space and the page scrolls |
+| A switch nobody is told about | No keyboard handling, and clicking slides the track via `data-checked` while `aria-checked` never moves. A mouse user sees it work; a screen reader is told "off" all session |
+| A checkbox that only goes one way | Handles Space, updates `aria-checked`, ticks — and `setChecked(true)` where it meant `(v) => !v` |
+| A div announced as a text field | `role="textbox"`, a tab stop, a label, a focus ring, no `contenteditable` |
+
+Button activation is observed by listening for `click` rather than by asking
+the component to report one: a real `<button>` synthesises it from both Space
+and Enter, a div with an onClick never sees one. The discriminator needs no
+cooperation from the thing under test, which is what makes it a contract
+rather than a convention.
+
+Writing the switch check found a hole in it: reading a missing `data-checked`
+as *unknown* rather than *off* made the check silently inapplicable to the
+commonest way of writing the bug — add the attribute when on, leave it off
+otherwise, which is what this repo's own switch recipe does.
 
 ## M4 — A system, not a component (2 weeks)
 

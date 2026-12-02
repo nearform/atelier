@@ -47,7 +47,7 @@ the sandbox origin. See [ADR-0007](adr/0007-sandboxed-preview.md).
 | `forge-kit` | Snapshot tests on emitted files, plus a real `tsc` compile of every snapshot. A snapshot that does not compile is a failing test |
 | Steps | Unit tested with agent calls stubbed. The step's logic is tested; the model's output is not |
 | Agents | Mastra scorers over a small golden set, run on a schedule rather than per-commit. Model output is not deterministic and must not gate CI |
-| Workflows | Integration tests with stubbed agents, asserting the control flow — including that `chooseVariant` suspends and that `refine` caps at three rounds |
+| Workflows | Integration tests with stubbed agents, asserting the control flow — including that `choose-direction` suspends, that a cold engine instance resumes it, and that the refine loop stops three different ways |
 | Studio | Playwright against a seeded engine. The critical path is: start a pass, reach a suspension, resume, reach success |
 | UI SDK contract | `__contract__.test.ts` asserts the UI SDK and Mastra API surfaces we depend on. Upgrades fail here first, deliberately |
 

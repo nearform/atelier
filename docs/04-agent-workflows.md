@@ -116,141 +116,118 @@ measure, a real form field and a real table row, it can be judged in seconds.
 
 ## Workflow 2 — the component pass
 
-This is the core of the product.
+This is the core of the product, and as of M3 it is built. What follows is the
+shape that exists, not a sketch.
 
 ```ts
 // apps/engine/src/mastra/workflows/component-pass.ts
 export const componentPass = createWorkflow({
   id: 'component-pass',
-  inputSchema: z.object({
-    projectId: z.string(),
-    brief: z.string(),
-    seedPrimitive: z.string().optional(),   // set when re-running an existing component
-  }),
-  outputSchema: z.object({
-    name: z.string(),
-    files: z.array(z.string()),
-    verdict: VerdictSchema,
-  }),
+  inputSchema: PassInputSchema,
+  outputSchema: PassOutputSchema,
 })
-  .then(loadCharter)
-  .then(recallContext)          // past decisions + rejected directions for this project
-  .then(selectPrimitive)        // selectorAgent → shipped primitive, or bespoke?
-  .branch([
-    // Most components take this path: ~60 primitives ship in @ui-sdk/core.
-    [async ({ inputData }) => inputData.path === 'shipped', configureShipped],
-    // Only when nothing in the catalogue fits.
-    [async ({ inputData }) => inputData.path === 'bespoke', synthesiseBespoke],
-  ])
-  .foreach(styleVariant, { concurrency: 3 })   // 3 variants against one primitive
-  .then(checkVariants)          // deterministic. P0 failures repaired or dropped
-  .then(probeAdapters)          // render in every enabled adapter, assert parity
-  .then(judgeVariants)          // criticAgent scorer per surviving variant
-  .then(buildPreviews)
-  .then(chooseVariant)          // ← suspends
-  .dountil(refine, async ({ inputData }) => inputData.accepted)
-  .then(harden)                 // state matrix, stories, a11y tests
-  .then(exportAdapters)
-  .then(writeComponent)
+  .then(fanOut)                                        // 3 directions, full gate
+  .dountil(decide, async ({ inputData }) => inputData.done)
+  .then(resolveStall)                                  // ← suspends, only if stalled
+  .then(write)
   .commit()
 ```
 
+Three differences from the sketch this document used to carry, each for a
+reason worth keeping.
+
+**It is `choose-direction`, not `chooseVariant`.** By M2 "variant" meant
+something concrete — a button's primary, secondary, ghost and danger, which
+live inside one plan. A *direction* is a whole plan: its own shape language,
+density, weight and motion, with all those variants inside it. You choose a
+direction and keep every variant. Two meanings of one word in one payload is
+how a studio renders the wrong list.
+
+**The stall is its own step, not a second `suspend` inside the loop.** A step
+executes twice around a suspension — once to ask, once with `resumeData` to
+answer — and asking a *second* question in the answering half makes the resume
+semantics ambiguous. `decide` therefore either asks or answers, never both,
+and sets `stalled` for `resolveStall` to raise. `resolveStall` passes straight
+through when nothing stalled.
+
+**The expensive work is on the answering side.** `fanOut` runs the first round;
+a `revise-all` runs the next one inside `decide`'s answering half. The asking
+half only suspends with state it already has, so someone returning to a waiting
+run gets the question instantly rather than waiting for a re-render.
+
 ### The decision point, in full
 
-This step is where the product's interaction model lives, so it is worth seeing
-whole.
-
 ```ts
-// apps/engine/src/mastra/workflows/steps/choose-variant.ts
-export const chooseVariant = createStep({
-  id: 'choose-variant',
+const decide = createStep({
+  id: 'choose-direction',
+  inputSchema: PassStateSchema,
+  outputSchema: PassStateSchema,
+  suspendSchema: ChooseDirectionSuspendSchema,   // from @atelier/contracts
+  resumeSchema: ChooseDirectionResumeSchema,
 
-  inputSchema: z.object({
-    variants: z.array(JudgedVariant),
-  }),
+  execute: async ({ inputData, resumeData, suspend, writer }) => {
+    // Never ask a question with no answers in it.
+    if (inputData.done || inputData.failed) return inputData
 
-  // What the studio receives when the run suspends.
-  suspendSchema: z.object({
-    kind: z.literal('choose-variant'),
-    variants: z.array(
-      z.object({
-        id: z.string(),
-        label: z.string(),           // "Quiet", "Grounded", "Expressive"
-        rationale: z.string(),       // why this variant exists at all
-        previewUrl: z.string(),      // sandboxed iframe src
-        verdict: VerdictSchema,      // scores + findings, shown to the user
-      }),
-    ),
-    recommendation: z.object({
-      variantId: z.string(),
-      reason: z.string(),            // always shown. An opinion without a reason is noise
-    }),
-  }),
+    if (!resumeData) return await suspend(inputData.payload)
 
-  // What the studio sends back.
-  resumeSchema: z.object({
-    action: z.enum(['accept', 'accept-with-notes', 'revise-all']),
-    variantId: z.string().optional(),
-    notes: z.string().optional(),
-  }),
+    const chosenId = resumeData.directionId ?? inputData.payload.recommendation.directionId
+    const nudges = interpretNotes(resumeData.notes ?? '')
 
-  outputSchema: z.object({
-    chosen: JudgedVariant.optional(),
-    notes: z.string().optional(),
-    accepted: z.boolean(),
-  }),
-
-  execute: async ({ inputData, resumeData, suspend }) => {
-    if (!resumeData) {
-      const recommendation = pickBest(inputData.variants)
-      return await suspend({
-        kind: 'choose-variant',
-        variants: inputData.variants.map(toCard),
-        recommendation,
-      })
+    if (resumeData.action === 'accept') {
+      return { ...inputData, done: true, chosenId }
     }
 
-    if (resumeData.action === 'revise-all') {
-      return { accepted: false, notes: resumeData.notes }
+    if (resumeData.action === 'accept-with-notes') {
+      // This one, nudged, done — not another round of three.
+      return { ...inputData, done: true, chosenId, /* …rungs moved… */ }
     }
 
-    return {
-      chosen: inputData.variants.find((v) => v.id === resumeData.variantId),
-      notes: resumeData.notes,
-      accepted: resumeData.action === 'accept',
-    }
+    // revise-all: three ways to stop, and they are not the same.
+    if (nudges.length === 0)     return stall(inputData, 'nothing to act on')
+    if (!anyMoved)               return stall(inputData, 'end of the scale')
+    if (round >= maxRounds)      return stall(inputData, 'the cap')
+
+    return stateFromFanOut(/* …re-planned at the nudged rungs… */)
   },
 })
 ```
 
-The studio never invents this UI. It reads `suspendPayload`, switches on `kind`,
-and renders the matching card component. Adding a new kind of decision is a new
-`suspendSchema` variant plus a card — no workflow change in the studio.
+The studio never invents this UI. It reads `suspendPayload`, parses it against
+`DecisionSchema`, switches on `kind` and renders the matching card. Adding a
+decision is a new arm in that union plus a card — no workflow change on the
+studio's side. The step that raises a decision shares its `kind` as an id, so
+resuming never needs a mapping that could drift.
 
-### The refine loop, and its cap
+### The refine loop, and its three ways of stopping
 
-`.dountil(refine, ({ inputData }) => inputData.accepted)` would loop forever if
-the user kept asking for changes and the agent kept missing. It does not,
-because `refine` carries its own bound:
+ADR-0011 gives the loop a cap. Building it showed the cap is only one of three
+reasons to stop, and reporting the wrong one is worse than not reporting:
 
-```ts
-const MAX_AUTOMATIC_ROUNDS = 3
+| Stop | What happened | Why it is not "the cap" |
+| --- | --- | --- |
+| Out of rounds | Three automatic rounds | — |
+| Out of scale | Every option is already as square as the radius ladder goes | Rounds remain. There is nowhere to go, and saying "try again later" is a lie |
+| Nothing to act on | No word in the notes is one this planner moves on | No round was spent. Spending one to re-render the same three options would be charging for nothing |
 
-// inside refine's execute, after regenerating and re-judging:
-if (round >= MAX_AUTOMATIC_ROUNDS && !clearsQualityFloor(verdict)) {
-  // Stop guessing. Hand the problem back with what we learned.
-  return await suspend({
-    kind: 'refine-stalled',
-    round,
-    attempts: attempts.map(summarise),
-    diagnosis: verdict.findings.filter((f) => f.severity <= 1),
-  })
-}
-```
+All three produce a `refine-stalled` suspension carrying every attempt and
+what it did — a question, not an error. The user takes the best attempt or
+walks away.
 
-Three rounds, then it stops and says so. An agent that silently burns twenty
-model calls on a problem it is not converging on is worse than one that admits
-it is stuck — and the user usually knows the one constraint that unblocks it.
+### Writing is a re-run, not a cached directory
+
+`write` calls the whole pass again with the chosen direction, rather than
+keeping the fan-out's staging directory alive across the suspension. The pause
+may last until tomorrow and `/tmp` is not a promise anyone keeps. Planning is
+pure, so re-planning produces the same component — and re-running means nothing
+is written that has not *just* cleared every gate, rendered checks included.
+
+### The planner seam
+
+The fan-out takes its directions as an argument and the deterministic planner
+produces plans from them, so the whole loop runs with no model and no API key
+— which is docs/07's rule that a model call never gates a pull request. An
+agent-backed planner is one more caller of `planDirections`.
 
 ## Critique as a Mastra scorer
 
