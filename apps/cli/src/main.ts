@@ -14,7 +14,7 @@ import {
   charterFromBrief, compile, emitContrastReport, emitCss, emitSpecimen, parseCharter,
 } from '@atelier/charter'
 import { checkCssTokens, contextFromCompiled, formatFinding } from '@atelier/critic'
-import { runComponent } from '@atelier/pipeline'
+import { runComponent, runFanOut } from '@atelier/pipeline'
 
 const USAGE = `atelier — design system tooling
 
@@ -26,7 +26,10 @@ const USAGE = `atelier — design system tooling
   atelier check           <charter.json> <file.css...>
 
   atelier component       <charter.json> "<brief>" [--out dir] [--package @scope/ui]
-                          [--skip-rendered]
+                          [--skip-rendered] [--direction quiet|grounded|expressive]
+
+  atelier directions      <charter.json> "<brief>" [--skip-rendered]
+                          three takes on one component, each through the full gate
 `
 
 function write(path: string, contents: string): void {
@@ -164,6 +167,7 @@ async function component(argv: string[]): Promise<void> {
       out: { type: 'string', default: 'design-system' },
       package: { type: 'string', default: '@atelier/design-system' },
       'skip-rendered': { type: 'boolean' },
+      direction: { type: 'string' },
     },
   })
   const [charterPath, brief] = positionals
@@ -177,8 +181,67 @@ async function component(argv: string[]): Promise<void> {
     outDir: values.out!,
     packageName: values.package!,
     skipRendered: values['skip-rendered'] === true,
+    directionId: values.direction,
   })
   process.exit(code)
+}
+
+/**
+ * The fan-out, in a terminal.
+ *
+ * No previews are built: there is no iframe here, and three sandboxed
+ * documents nobody will open is work for no one. What a terminal *can* show
+ * is which options cleared the gate, which did not and why, and what the
+ * recommendation rests on — which is the part that should never be implicit.
+ */
+async function directions(argv: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      package: { type: 'string', default: '@atelier/design-system' },
+      out: { type: 'string', default: 'design-system' },
+      'skip-rendered': { type: 'boolean' },
+    },
+  })
+  const [charterPath, brief] = positionals
+  if (!charterPath || !brief) {
+    console.error('usage: atelier directions <charter.json> "<brief>"')
+    process.exit(2)
+  }
+
+  const result = await runFanOut({
+    charterPath,
+    brief,
+    outDir: values.out!,
+    packageName: values.package!,
+    artefactRoot: resolve(values.out!, '.directions'),
+    skipRendered: values['skip-rendered'] === true,
+    log: (line) => console.log(line),
+  })
+
+  if (!result.ok) {
+    console.error(`\n✗ ${result.reason ?? 'No direction cleared the gate.'}`)
+    process.exit(1)
+  }
+
+  console.log()
+  for (const candidate of result.surviving) {
+    const mark = candidate.directionId === result.recommendation?.directionId ? '→' : ' '
+    console.log(
+      `${mark} ${candidate.directionId.padEnd(12)} ${candidate.rationale}`,
+    )
+  }
+  for (const dropped of result.dropped) {
+    console.log(`✗ ${dropped.id.padEnd(12)} ${dropped.reason}`)
+  }
+  if (result.distinctness?.note) console.log(`\n${result.distinctness.note}`)
+  if (result.recommendation) console.log(`\n${result.recommendation.reason}`)
+  console.log(
+    `\nWrite one with: atelier component ${charterPath} ${JSON.stringify(brief)} ` +
+      `--direction ${result.recommendation?.directionId ?? 'grounded'}`,
+  )
+  process.exit(0)
 }
 
 const [command, sub, ...rest] = process.argv.slice(2)
@@ -197,6 +260,9 @@ switch (command) {
     break
   case 'component':
     await component(sub ? [sub, ...rest] : [])
+    break
+  case 'directions':
+    await directions(sub ? [sub, ...rest] : [])
     break
   default:
     console.log(USAGE)

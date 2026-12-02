@@ -41,6 +41,9 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
       { source: 'Button', as: 'Button', className: 'at-button', carriesVariant: true },
     ],
     storyTemplate: '<Button variant="__VARIANT__"__PROPS__>Button</Button>',
+    // Enabled, with a label: the contract presses Space and Enter on it and
+    // watches for the click the platform is supposed to synthesise.
+    interactionTemplate: '<Button variant="primary">Save changes</Button>',
     states: [
       { name: 'default' },
       { name: 'hover', pseudo: 'hover' },
@@ -63,6 +66,9 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
       { source: 'SwitchThumb', as: 'SwitchThumb', className: 'at-switch-thumb', nested: true },
     ],
     storyTemplate: '<Switch variant="__VARIANT__"__PROPS__ aria-label="Notifications" />',
+    // Starts off, so a Space that toggles it has somewhere to go and the
+    // round trip back to off is a real second assertion.
+    interactionTemplate: '<Switch aria-label="Notifications" />',
     states: [
       { name: 'off' },
       { name: 'on', props: { defaultChecked: true } },
@@ -98,6 +104,7 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
       },
     ],
     storyTemplate: '<Checkbox variant="__VARIANT__"__PROPS__ aria-label="Accept terms" />',
+    interactionTemplate: '<Checkbox aria-label="Accept terms" />',
     states: [
       { name: 'unchecked' },
       { name: 'checked', props: { defaultChecked: true } },
@@ -120,6 +127,9 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     ],
     storyTemplate:
       '<Input variant="__VARIANT__"__PROPS__ aria-label="Email" placeholder="you@example.com" />',
+    // Empty on purpose: the contract types into it and compares, and a field
+    // that already has a value can hide input being dropped.
+    interactionTemplate: '<Input aria-label="Email" placeholder="you@example.com" />',
     states: [
       { name: 'empty' },
       { name: 'filled', props: { defaultValue: 'ada@example.com' } },

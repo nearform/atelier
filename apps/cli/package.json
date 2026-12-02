@@ -7,7 +7,8 @@
     "atelier": "./src/main.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@atelier/charter": "workspace:*",
@@ -15,5 +16,8 @@
     "@atelier/forge-kit": "workspace:*",
     "@atelier/pipeline": "workspace:*",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
   }
 }
