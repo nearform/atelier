@@ -1,0 +1,187 @@
+/**
+ * A narrow HTTP surface over the component pass: start, read, resume.
+ *
+ * ### Why this and not Mastra's own server
+ *
+ * docs/02 sketched the studio talking to `mastra dev` on :4111 through
+ * `@mastra/client-js`. That server is real and still the right thing to run
+ * for Mastra Studio's graph view and time-travel replay. It is not what the
+ * studio talks to, for one reason: every payload crossing this boundary is one
+ * of ours — a `choose-direction`, a `refine-stalled`, a resume action — and
+ * going through a generic workflow API means the studio receives
+ * `Record<string, unknown>` and hopes. Here both ends parse the same schemas
+ * from `@atelier/contracts`, and a payload that does not match is a 400 rather
+ * than a card that renders blank.
+ *
+ * Mastra still owns everything that is hard: the suspension, the snapshot, the
+ * storage, the resume. Three endpoints is not a workflow engine.
+ */
+import { createServer, type Server } from 'node:http'
+import type { Mastra } from '@mastra/core'
+import { decisionFromSuspendPayload, type Decision } from '@atelier/contracts'
+import { PassInputSchema } from './mastra/workflows/state.js'
+import { z } from 'zod'
+
+const ResumeSchema = z.object({
+  step: z.enum(['choose-direction', 'refine-stalled']),
+  resumeData: z.record(z.string(), z.unknown()),
+})
+
+export type RunView = {
+  runId: string
+  status: string
+  decision?: Decision
+  /**
+   * The step to resume, when the run is waiting.
+   *
+   * It is always `decision.kind`: each decision's schema and the step that
+   * raises it carry the same name, so the studio never has to map one to the
+   * other, and a new decision cannot be added with the two out of step.
+   */
+  awaiting?: string
+  result?: unknown
+  /** Set when the run ended without reaching a decision. */
+  error?: string
+}
+
+type AnyResult = {
+  status: string
+  suspendPayload?: unknown
+  result?: unknown
+  error?: unknown
+}
+
+function view(runId: string, result: AnyResult): RunView {
+  const decision = decisionFromSuspendPayload(result.suspendPayload) ?? undefined
+  return {
+    runId,
+    status: result.status,
+    decision,
+    awaiting: decision?.kind,
+    result: result.result,
+    error: result.error ? String(result.error) : undefined,
+  }
+}
+
+/**
+ * Pull the suspend payload out of a run read back from storage.
+ *
+ * A live result carries `suspendPayload` keyed by step id; a stored run keeps
+ * it on the step itself, under `steps`. Two shapes for one thing, so the
+ * difference is absorbed here rather than in the studio — which should not
+ * know that a run it is looking at came from memory or from disk.
+ */
+function storedPayload(stored: { steps?: Record<string, { suspendPayload?: unknown }> }): unknown {
+  for (const step of Object.values(stored.steps ?? {})) {
+    if (step?.suspendPayload !== undefined) return step.suspendPayload
+  }
+  return undefined
+}
+
+export type EngineServerOptions = {
+  mastra: Mastra
+  port?: number
+  /** The only origin allowed to call this. Not `*`. */
+  studioOrigin?: string
+}
+
+export type EngineServer = {
+  server: Server
+  port: number
+  origin: string
+  close(): Promise<void>
+}
+
+export async function startEngineServer(opts: EngineServerOptions): Promise<EngineServer> {
+  const studioOrigin = opts.studioOrigin ?? 'http://localhost:3000'
+  const workflow = opts.mastra.getWorkflow('componentPass')
+
+  const server = createServer((req, res) => {
+    const send = (code: number, body: unknown) => {
+      res.writeHead(code, {
+        'content-type': 'application/json; charset=utf-8',
+        // One origin. A studio API that answers `*` is a studio API that
+        // answers any page the user happens to have open.
+        'access-control-allow-origin': studioOrigin,
+        'access-control-allow-headers': 'content-type',
+        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'cache-control': 'no-store',
+      })
+      res.end(JSON.stringify(body))
+    }
+
+    if (req.method === 'OPTIONS') return send(204, {})
+
+    const url = new URL(req.url ?? '/', 'http://engine')
+    const path = url.pathname
+
+    const body = async (): Promise<unknown> => {
+      const chunks: Buffer[] = []
+      for await (const chunk of req) chunks.push(chunk as Buffer)
+      const raw = Buffer.concat(chunks).toString('utf8')
+      return raw ? JSON.parse(raw) : {}
+    }
+
+    void (async () => {
+      try {
+        // --- start -----------------------------------------------------
+        if (req.method === 'POST' && path === '/runs') {
+          const parsed = PassInputSchema.safeParse(await body())
+          if (!parsed.success) {
+            return send(400, { error: 'Not a valid pass input.', issues: parsed.error.issues })
+          }
+          const run = await workflow.createRun()
+          const result = (await run.start({ inputData: parsed.data })) as AnyResult
+          return send(200, view(run.runId, result))
+        }
+
+        // --- read ------------------------------------------------------
+        const read = /^\/runs\/([\w-]+)$/.exec(path)
+        if (req.method === 'GET' && read) {
+          const runId = read[1]!
+          const stored = (await workflow.getWorkflowRunById(runId)) as
+            | (AnyResult & { steps?: Record<string, { suspendPayload?: unknown }> })
+            | null
+          if (!stored) return send(404, { error: 'No such run.' })
+          return send(
+            200,
+            view(runId, { ...stored, suspendPayload: storedPayload(stored) }),
+          )
+        }
+
+        // --- resume ----------------------------------------------------
+        const resume = /^\/runs\/([\w-]+)\/resume$/.exec(path)
+        if (req.method === 'POST' && resume) {
+          const runId = resume[1]!
+          const parsed = ResumeSchema.safeParse(await body())
+          if (!parsed.success) {
+            return send(400, { error: 'Not a valid resume.', issues: parsed.error.issues })
+          }
+          // The run may have been started by a process that no longer exists.
+          // Recovering it by id is the whole point (ADR-0005).
+          const run = await workflow.createRun({ runId })
+          const result = (await run.resume({
+            step: parsed.data.step,
+            resumeData: parsed.data.resumeData as never,
+          })) as AnyResult
+          return send(200, view(runId, result))
+        }
+
+        send(404, { error: 'No such endpoint.' })
+      } catch (error) {
+        send(500, { error: (error as Error).message })
+      }
+    })()
+  })
+
+  await new Promise<void>((done) => server.listen(opts.port ?? 0, '127.0.0.1', done))
+  const address = server.address()
+  const port = typeof address === 'object' && address ? address.port : 0
+
+  return {
+    server,
+    port,
+    origin: `http://127.0.0.1:${port}`,
+    close: () => new Promise<void>((done) => server.close(() => done())),
+  }
+}

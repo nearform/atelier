@@ -6,7 +6,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "dev": "mastra dev"
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "mastra-studio": "mastra dev"
   },
   "dependencies": {
     "@atelier/charter": "workspace:*",
@@ -15,9 +17,11 @@
     "@mastra/libsql": "^1.32.0",
     "zod": "^4.6.7",
     "@atelier/contracts": "workspace:*",
-    "@atelier/forge-kit": "workspace:*"
+    "@atelier/forge-kit": "workspace:*",
+    "@atelier/preview": "workspace:*"
   },
   "devDependencies": {
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "tsx": "^4.23.15"
   }
 }

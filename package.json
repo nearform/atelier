@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "typecheck": "pnpm -r --filter './packages/*' --filter './apps/*' exec tsc --noEmit",
-    "test": "pnpm -r --filter './packages/*' exec vitest run"
+    "test": "pnpm -r --filter './packages/*' --filter './apps/*' exec vitest run",
+    "dev": "pnpm --filter @atelier/engine dev & pnpm --filter @atelier/studio dev",
+    "dev:engine": "pnpm --filter @atelier/engine dev",
+    "dev:studio": "pnpm --filter @atelier/studio dev"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

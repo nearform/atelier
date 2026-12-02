@@ -1,0 +1,50 @@
+/**
+ * The engine process: the pass API, and the sandbox the previews are served
+ * from.
+ *
+ * Two listeners, two ports, on purpose. The preview origin must not be the
+ * studio's and must not be the API's — generated code is served from it, and
+ * an origin that also answers `/runs` is an origin that generated code can ask
+ * to start a pass (ADR-0007).
+ *
+ *   pnpm --filter @atelier/engine dev
+ */
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { servePreview } from '@atelier/preview'
+import { createEngine } from './mastra/index.js'
+import { startEngineServer } from './server.js'
+
+// Paths in a pass — the charter, the output package — are the user's, and
+// they are relative to their workspace, not to wherever this process happens
+// to have been launched from. Anchoring once here beats threading a root
+// through every path in the pipeline.
+if (process.env.ATELIER_WORKSPACE_ROOT) {
+  process.chdir(resolve(process.env.ATELIER_WORKSPACE_ROOT))
+}
+
+const studioOrigin = process.env.ATELIER_STUDIO_ORIGIN ?? 'http://localhost:3000'
+const apiPort = Number(process.env.ATELIER_ENGINE_PORT ?? 4111)
+const previewPort = Number(process.env.ATELIER_PREVIEW_PORT ?? 4312)
+const artefactRoot = resolve(process.env.ATELIER_ARTEFACT_ROOT ?? 'out/runs')
+
+mkdirSync(artefactRoot, { recursive: true })
+
+const mastra = createEngine()
+const api = await startEngineServer({ mastra, port: apiPort, studioOrigin })
+const previews = await servePreview({
+  root: artefactRoot,
+  port: previewPort,
+  frameAncestors: [studioOrigin],
+})
+
+console.log(`engine   ${api.origin}`)
+console.log(`previews ${previews.origin}  (serving ${artefactRoot})`)
+console.log(`studio   ${studioOrigin}`)
+
+const stop = async () => {
+  await Promise.all([api.close(), previews.close()])
+  process.exit(0)
+}
+process.on('SIGINT', stop)
+process.on('SIGTERM', stop)

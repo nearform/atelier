@@ -1,0 +1,108 @@
+/* The studio's own chrome. It is deliberately quiet: everything interesting
+   on this page is inside an iframe showing somebody's design system, and a
+   studio that competes with it is a studio that makes the work look wrong. */
+:root {
+  color-scheme: light dark;
+  --ink: #15171a;
+  --ink-muted: #5c6470;
+  --paper: #fbfbfc;
+  --raised: #ffffff;
+  --line: #e3e5ea;
+  --accent: #3a56d4;
+  --warn: #9a3412;
+  --radius: 10px;
+  --gap: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e9eaee;
+    --ink-muted: #9aa2af;
+    --paper: #0f1114;
+    --raised: #171a1f;
+    --line: #2a2e36;
+    --accent: #8ea2ff;
+    --warn: #fca5a5;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+main { max-width: 1100px; margin: 0 auto; padding: 40px 24px 96px; }
+h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 17px; margin: 32px 0 12px; }
+p { margin: 0 0 12px; }
+.muted { color: var(--ink-muted); }
+.small { font-size: 13px; }
+a { color: var(--accent); }
+
+.cards { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.card {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.card[data-recommended='true'] { border-color: var(--accent); }
+.card h3 { margin: 0; font-size: 16px; }
+.frame {
+  width: 100%;
+  height: 190px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+  color: var(--ink-muted);
+}
+.badge[data-tone='accent'] { border-color: var(--accent); color: var(--accent); }
+.badge[data-tone='warn'] { border-color: var(--warn); color: var(--warn); }
+.score { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.axes { display: flex; gap: 12px; }
+.unjudged { border-left: 2px solid var(--line); padding-left: 10px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+button, .button {
+  font: inherit;
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--ink);
+  cursor: pointer;
+}
+button[data-primary='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: 0.55; cursor: progress; }
+input, textarea {
+  font: inherit;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--ink);
+}
+label { display: block; font-size: 13px; margin: 12px 0 4px; color: var(--ink-muted); }
+.notice {
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: var(--raised);
+}
+.notice[data-tone='warn'] { border-left-color: var(--warn); }
+ul.findings { margin: 0; padding-left: 18px; }
+ul.findings li { margin-bottom: 6px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
