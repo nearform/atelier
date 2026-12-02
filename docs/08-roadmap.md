@@ -443,16 +443,123 @@ as *unknown* rather than *off* made the check silently inapplicable to the
 commonest way of writing the bug — add the attribute when on, leave it off
 otherwise, which is what this repo's own switch recipe does.
 
-## M4 — A system, not a component (2 weeks)
+## M4 — A system, not a component ✅ *complete, 2026-12-02*
 
-- [ ] `systemPass`: three distinct looks, specimens, lock.
-- [ ] Agent memory: decisions and rejected directions, scoped per project.
-- [ ] Charter edit flow with the unaffected / advisory / breaking diff report.
-- [ ] `scribeAgent` and generated `DESIGN.md`.
+- [x] `systemPass`: three distinct looks, specimens, lock.
+- [x] Agent memory: decisions and rejected directions, scoped per project.
+- [x] Charter edit flow with the unaffected / advisory / breaking diff report.
+- [x] Generated `DESIGN.md`. **Not** `scribeAgent` — see below.
 
-**Exit criterion:** build ten components for one charter and measure it — are
-later components accepted with fewer rounds than earlier ones? If not, the
-memory design is wrong and that is the thing to fix.
+**Exit criterion met.**
+
+```
+ten components, one scripted person, one fixed taste
+  without memory : 3 3 3 3 3 3 3 3 3 3  (30 rounds)
+  with memory    : 3 1 1 1 1 1 1 1 1 1  (12 rounds)
+```
+
+Later components *are* accepted with fewer rounds. The first costs full
+price, because there is no history yet; everything after it is accepted on the
+first offer. Run it with `pnpm --filter @atelier/engine measure`.
+
+It is a **scripted person, not a human study**, and the one thing that keeps
+it from being a tautology is the taste it scripts: full-round corners with
+snug density and body weight is *not* one of the catalogue's three directions.
+Quiet is square and snug, Grounded softened and standard, Expressive
+full-round and roomy. No fixed catalogue can offer it, however many times it
+is asked. Only a system that remembers can.
+
+### The measurement found the bug it was for
+
+The first run came back `3 1 3 1 3 1 3 1 3 1` — memory working, then
+forgetting, then working, every other component.
+
+The workflow rebuilt each direction's ladder position from a map keyed by the
+**catalogue's** ids. A memory-derived option (`remembered`, `quieter`,
+`bolder`) was not in it and fell through to `grounded`, so the project
+recorded a decision nobody had made, which poisoned the median, which made the
+next component miss, which recorded a real decision again. No unit test would
+have caught it: every individual pass was correct. Candidates now carry the
+rungs they were actually planned at, and the fallback is deleted rather than
+corrected — there is no id left to look up wrongly.
+
+### Open question 2, answered
+
+> How distinct can three charter proposals actually be?
+
+**Distinct enough, if what varies is declared and measured.** Each archetype
+commits across five families at once — type, shape, space, colour, motion —
+and `lookDistinctness` reports which ones actually moved. A set that moves
+fewer than three says so above the cards; a set that moves none collapses to
+one option, because three names for one design is not a choice.
+
+Seen side by side the difference is not subtle: Instrument renders a 1.15 type
+scale at 68ch with headings sitting close to body text; Editorial a 1.333
+scale at 75ch on a **5px** grid. Both report all 46 contrast pairs passing,
+because the charter-level gate is the compiler's own verification.
+
+**Measuring it honestly took two attempts.** Comparing whole documents said
+82% of declarations were shared, which looked damning and was the wrong
+measurement twice over: tier 2 is *supposed* to be byte-identical across looks
+(that is what naming roles is for), and the accent ramps are the user's brand,
+which all three honour. On the values a look actually owns, 63–78% differ.
+[ADR-0018](adr/0018-looks-are-seeded-archetypes.md) records the exclusions.
+
+### The charter edit report
+
+```
+$ atelier charter diff out/charter.json edited.json --system out/sys-all
+0 breaking · 8 advisory · 0 unaffected, from 38 moved token(s).
+
+~ button    3 token(s) it points at moved (--at-brand-solid,
+            --at-brand-solid-hover, --at-focus-ring). Every charter
+            constraint still holds, but contrast and target size are
+            measured in a browser — re-run it to re-verify.
+```
+
+The middle verdict is the one that matters. A tool that called every colour
+change breaking would be disabled within a week; one that called it fine would
+ship a button nobody can read. So the command exits non-zero **only** on
+breaking, and can sit in a hook without crying wolf
+([ADR-0020](adr/0020-charter-edits-have-three-verdicts.md)).
+
+One thing it had to get right: tier 2 is a set of aliases, so comparing the
+aliases would report "nothing changed" for a charter whose entire palette
+moved. The diff resolves to the value that is actually painted, and there is a
+test that would fail loudly if that regressed.
+
+### DESIGN.md, and the lie it was telling
+
+Written beside the package on every successful pass, so it cannot drift: no
+sentence in it is not derived from a file beside it. It records what was
+chosen **and what was passed over**, which is the column normally lost and the
+one that explains why the system looks the way it does.
+
+Writing it caught the document overclaiming. It said every component had been
+"rendered in each colour scheme and driven against its ARIA contract" — while
+the run that produced it had used `--skip-rendered`. The generated package now
+records how it was actually verified, and the document reads that: with
+rendering skipped it says in bold that contrast and keyboard behaviour are
+unverified, and how to check them. The strong claim is made only by a run that
+earned it.
+
+### What M4 does not have
+
+**Still no agents.** `charterAgent` and `scribeAgent` are not built, for the
+same reason as M2 and M3. What exists is the seam: `runSystemPass` takes
+`looks` whole as an alternative to archetypes, which is exactly what a
+`charterAgent` produces, and `emitDesignDoc` writes the structure a
+`scribeAgent` would write better prose into. Structure is the part that has to
+be true.
+
+**Memory converges, which is the same thing as narrowing.** After ten
+decisions the offers sit in a one-step neighbourhood of a median. There is no
+exploration term, and no way to ask for something genuinely different except
+by editing the file.
+
+**Memory is four integers.** It cannot record *why*, so someone who wants
+roomy padding on a dialog and snug on a toolbar is averaged into neither.
+Per-context memory is the obvious next thing.
 
 ## M5 — Export beyond React and Web Components
 
@@ -471,10 +578,12 @@ probe should be expected to find something.
 1. ~~Do the non-React adapters exist in a usable form?~~ **Answered by M0: yes.**
    All six are on npm and Web Components was verified by running it. Vue,
    Svelte, Solid and Angular still need their probes.
-2. **How distinct can three charter proposals actually be?** Three variations of
-   one idea is a failed system pass. If the model cannot reliably produce three
-   genuinely different coherent looks, the system pass needs a different
-   mechanism — possibly seeded archetypes rather than open generation.
+2. ~~How distinct can three charter proposals actually be?~~ **Answered by M4:
+   distinct enough, if what varies is declared and measured.** Seeded
+   archetypes moving five families at once, with the distinctness checked
+   rather than claimed. Whether a *model* can reliably produce three coherent
+   looks is still open — but the check that would catch it failing now exists
+   either way. [ADR-0018](adr/0018-looks-are-seeded-archetypes.md)
 3. **Is the LLM judge stable enough to drive a loop?** If the same variant
    scores 6 and 9 across runs, the refine loop is chasing noise. Needs
    measurement on a golden set before M3 ships. A sampled multi-judge consensus

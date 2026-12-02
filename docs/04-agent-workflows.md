@@ -88,31 +88,48 @@ write a component that has not passed the P0 gate, and records every write.
 
 ## Workflow 1 — the system pass
 
+Built in M4. The shape that exists:
+
 ```ts
 // apps/engine/src/mastra/workflows/system-pass.ts
 export const systemPass = createWorkflow({
   id: 'system-pass',
-  inputSchema: z.object({
-    projectId: z.string(),
-    brief: z.string(),
-    assets: z.array(AssetRef).default([]),
-  }),
-  outputSchema: z.object({ charter: CharterSchema }),
+  inputSchema: SystemInputSchema,
+  outputSchema: SystemOutputSchema,
 })
-  .then(gatherContext)       // parse any brand assets, pull memory for this project
-  .then(proposeLooks)        // charterAgent → 3 distinct CharterProposals
-  .then(renderSpecimens)     // compile tokens + build a specimen page per look
-  .then(chooseLook)          // ← suspends. The user picks, or edits, or asks again
-  .branch([
-    [async ({ inputData }) => inputData.action === 'regenerate', proposeLooks],
-    [async ({ inputData }) => inputData.action === 'accept',     lockCharter],
-  ])
+  .then(propose)                                       // 3 looks + a specimen each
+  .dountil(chooseLook, async ({ inputData }) => inputData.done)
+  .then(lock)                                          // writes charter.json
   .commit()
 ```
 
-`renderSpecimens` matters more than it looks. A charter proposal shown as JSON
-cannot be judged. Shown as a page with real headings, real body copy at the real
-measure, a real form field and a real table row, it can be judged in seconds.
+`renderSpecimens` matters more than it looks, and that turned out to be an
+understatement. A charter proposal shown as JSON cannot be judged. Shown as a
+page with real headings, real body copy at the real measure, a real form field
+and a real table row, it can be judged in seconds — and it is the only way the
+difference between a 1.15 and a 1.333 type scale means anything to anybody.
+
+Three things the sketch above used to get wrong:
+
+**Looks are seeded archetypes, not open generation.** Each commits across five
+families at once — type, shape, space, colour, motion — and the distinctness
+is *measured*, because "three variations of one idea" is the failure this step
+has to avoid ([ADR-0018](adr/0018-looks-are-seeded-archetypes.md)). The step
+takes `looks` whole as an alternative, which is the seam a `charterAgent`
+plugs into.
+
+**A look is gated before it is shown.** `compile` verifies every contrast pair
+the charter promises; one that fails is not an option with a caveat, it is a
+bug with a label on it. Dropped looks are reported, not silently omitted.
+
+**`regenerate` says why it changed nothing.** With seeded archetypes there is
+nothing new to produce, so the loop goes round with the same payload carrying
+the reason. A dead end dressed as a button is worse than a plain no.
+
+**The chosen charter is carried in the snapshot**, not recomputed on resume.
+Archetypes would reproduce exactly; a model-produced look would not — and
+locking a different charter from the one somebody looked at is the worst bug
+this product could have.
 
 ## Workflow 2 — the component pass
 

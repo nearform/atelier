@@ -79,7 +79,7 @@ Read in this order.
 | [07 — Engineering Standards](docs/07-engineering-standards.md) | Conventions, testing, codegen rules, how generated code is validated |
 | [08 — Roadmap](docs/08-roadmap.md) | Milestones, what we build first, open questions |
 | [09 — M0 findings](docs/09-m0-findings.md) | **What the substrate spike actually proved**, and what it corrected |
-| [ADRs](docs/adr/) | Seventeen decisions, each with context, alternatives and consequences |
+| [ADRs](docs/adr/) | Twenty decisions, each with context, alternatives and consequences |
 
 ## Skills
 
@@ -111,77 +111,100 @@ here, because that is what it is for.
 
 ## Status
 
-**M0 through M3 complete** (2026-12-02). The substrate is proven, the charter
-pipeline is built, the component pass generates verified components, and the
-human-in-the-loop studio runs end to end.
-
-```bash
-atelier charter init --name Northwind --brand '#5b5bd6'
-atelier charter compile charter.json --out tokens.css
-atelier specimen charter.json --out specimen.html
-```
-
-```bash
-atelier component charter.json "Button: primary, secondary, ghost, danger"
-# plan → emit → static → typecheck → rendered → behaviour → write
-# 20 stories × 2 schemes · 0 findings
-```
-
-```bash
-atelier directions charter.json "Button: primary, secondary"
-# three takes on one component, each through the full gate
-atelier component charter.json "Button: primary, secondary" --direction expressive
-```
+**M0 through M4 complete** (2026-12-02). The substrate is proven, the charter
+pipeline is built, components are generated and verified, the human-in-the-loop
+studio runs end to end, and the system learns what a project keeps choosing.
 
 ```bash
 pnpm dev     # engine on :4111, previews on :4312, studio on :3000
 ```
 
-The studio shows the three directions as cards with **live previews**, each one
-an iframe on a separate origin running the code that was actually generated.
-You pick one, ask for changes in a small vocabulary, or take the best attempt
-when the loop admits it is stuck.
+```bash
+# A system: three looks, a specimen each, one locked charter.
+atelier looks --name Northwind --brand '#5b5bd6' --lock canvas
 
-Eight components generate clean today — **Button, Switch, Checkbox, Input,
-Tabs, RadioGroup, Slider, Dialog** — covering the three compositions a design
-system needs (one element, a fixed inner structure, parts the consumer
-arranges) plus parts nested inside parts, four-level structures, and roots that
-render no element at all.
+# A component: three directions, each through the full gate.
+atelier directions charter.json "Button: primary, secondary"
+atelier component  charter.json "Button: primary, secondary" --direction expressive
 
-Behaviour is checked too, not just markup. A component that **claims** an ARIA
+# An edit: what it does to what you have already built.
+atelier charter diff charter.json edited.json --system out/system
+```
+
+The studio shows each decision as cards with **live previews** — a specimen
+per look, a rendered component per direction — every one an iframe on a
+separate origin running the code that was actually generated.
+
+### What it will not do
+
+This is the part worth reading first.
+
+**It will not pretend to have judged.** With no model configured, tier 2
+abstains: the verdict has *no scores on it at all*, the recommendation ranks
+on countable facts and says so, and the studio heads it "Listed first" rather
+than "Recommended" ([ADR-0016](docs/adr/0016-the-judge-abstains.md)).
+
+**It will not claim a check it did not run.** The generated package records
+how it was verified, and `DESIGN.md` reads that — with rendering skipped it
+says in bold that contrast and keyboard behaviour are unverified, and how to
+check them.
+
+**It will not offer a choice that is not one.** Options that are identical
+collapse to one, options that are nearly identical say so above the cards, and
+a direction that fails the deterministic gate is dropped — and the drop is
+reported, rather than quietly showing two.
+
+**It will not spend a round on nothing.** Asked to revise with words it cannot
+act on, or in a direction the charter's own scales cannot go, it stops and
+says which, instead of re-rendering the same three options.
+
+### Eight components, every pattern covered
+
+**Button, Switch, Checkbox, Input, Tabs, RadioGroup, Slider, Dialog** —
+covering the three compositions a design system needs, plus parts nested
+inside parts, four-level structures, and roots that render no element at all.
+
+Behaviour is checked, not just markup. A component that **claims** an ARIA
 pattern is driven against that pattern's contract: a modal must trap focus and
-return it, Escape must dismiss, a tablist must have one tab stop, a slider's
-arrows must step, a button must answer to Space *and* Enter, a switch's
-`aria-checked` must follow its styling. Every pattern in the catalogue has a
-contract, and each ships a fixture that renders correctly and behaves wrongly —
-because a contract that never fires looks exactly like one that passes.
+return it, a tablist must have one tab stop, a button must answer to Space
+*and* Enter, a switch's `aria-checked` must follow its styling. Every pattern
+in the catalogue has one, and each ships a fixture that renders correctly,
+passes axe, and is broken — because a contract that never fires looks exactly
+like one that passes.
+
+### It learns what you keep choosing
+
+```
+ten components, one scripted person, one fixed taste
+  without memory : 3 3 3 3 3 3 3 3 3 3  (30 rounds)
+  with memory    : 3 1 1 1 1 1 1 1 1 1  (12 rounds)
+```
+
+The taste scripted there — full-round corners, snug density, body weight — is
+deliberately *not* one of the three directions the catalogue offers. No fixed
+catalogue can ever offer it. Decisions live in a plain JSON file beside the
+charter, so you can read it, edit it, delete it or commit it
+([ADR-0019](docs/adr/0019-memory-is-a-file-of-decisions.md)).
 
 | Package | What it does | Tests |
 | --- | --- | --- |
-| `charter` | Charter schema, OKLCH palettes, three-tier token compiler, contrast verification | 209 |
-| `contracts` | The schemas that cross the studio/engine boundary: decisions, verdicts, findings | 9 |
-| `critic` | Token discipline, rendered checks in Chromium via Playwright + axe, behavioural contracts | 58 |
-| `forge-kit` | The `ComponentPlan` contract, the catalogue, design directions, emitters | 47 |
-| `preview` | esbuild → a sandboxed document on its own origin, and a server that refuses everything else | 10 |
-| `pipeline` | plan → emit → check → write, and the three-direction fan-out | 9 |
-| `engine` | The `componentPass` workflow, its suspensions, and the narrow API the studio calls | 17 |
+| `charter` | Schema, OKLCH palettes, token compiler, look archetypes, edit diff | 217 |
+| `contracts` | The schemas that cross the studio/engine boundary | 9 |
+| `critic` | Token discipline, rendered checks via Playwright + axe, behavioural contracts | 58 |
+| `forge-kit` | The `ComponentPlan`, the catalogue, design directions, emitters | 47 |
+| `memory` | A project's decisions, and what they suggest next | 11 |
+| `preview` | esbuild → a sandboxed document on its own origin | 11 |
+| `pipeline` | The two passes, the fan-out, the edit report, `DESIGN.md` | 30 |
+| `engine` | Both workflows, their suspensions, and the API the studio calls | 28 |
 | `studio` | Next.js: session view, choice cards, live preview, resume | 8 |
-| `cli` | `charter`, `specimen`, `check`, `component`, `directions` | 6 |
+| `cli` | `charter`, `specimen`, `check`, `component`, `directions`, `looks` | 6 |
 
 **Still no agents.** This environment has no model API key, so rather than
-write five agent files that have never been run against a model, M3 built the
-**seams**: a `Judge` interface whose instructions are the rubric from docs/06,
-and a fan-out that takes its directions as an argument. Both are one
-implementation away.
-
-What that costs is stated rather than hidden: with no judge configured, tier 2
-**abstains**. It does not estimate a score from things it can count, because a
-number like that reads exactly like judgement and carries none. The
-recommendation ranks on countable facts and says so, and the studio heads it
-*"Listed first"* rather than *"Recommended"*.
-See [ADR-0016](docs/adr/0016-the-judge-abstains.md).
-
-Every one of the 373 tests runs with no model call, which is
+write agent files that have never been run, each milestone built the **seam**:
+a `Judge` interface whose instructions are the rubric from docs/06, a fan-out
+that takes its directions as an argument, and a system pass that takes whole
+looks as an alternative to archetypes. Every one is a single implementation
+away, and all **425 tests** run with no model call — which is
 [docs/07](docs/07-engineering-standards.md)'s rule that a model call never
 gates a pull request.
 

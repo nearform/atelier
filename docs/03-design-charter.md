@@ -167,6 +167,32 @@ Three rules, each a check in `packages/critic`:
    The chain is verified at compile time, so a typo is a build failure rather
    than a silently transparent background.
 
+### Editing a charter
+
+A charter is edited constantly, and everything already generated was compiled
+from the old one. The useful question is never *what changed* — nobody can act
+on `shape.control: 8 → 14` — but **which components do I have to look at
+again**. So `atelier charter diff` classifies each generated component by what
+it actually points at:
+
+| Verdict | Meaning | What to do |
+| --- | --- | --- |
+| `unaffected` | Nothing it references moved | Nothing |
+| `advisory` | Something moved; every charter constraint still holds | Re-run it — contrast and target size are measured in a browser |
+| `breaking` | A token it depends on is gone, or the charter fails its own verification | It cannot be regenerated as it stands |
+
+The middle verdict is the one that earns the report its place. A tool that
+called every colour change breaking would be switched off within a week; one
+that called it fine would ship a button nobody can read. The command exits
+non-zero only on `breaking`. See
+[ADR-0020](adr/0020-charter-edits-have-three-verdicts.md).
+
+Dependencies are read from each component's own `tokens.css`, so the report
+describes the package on disk rather than what the generator believes it
+emitted. And the diff resolves aliases before comparing: tier 2 is a set of
+aliases, so comparing *them* would report "nothing changed" for a charter
+whose entire palette moved.
+
 ### Why dark mode is free
 
 Tier 2 is defined once per colour scheme. Tier 3 and all component CSS point at

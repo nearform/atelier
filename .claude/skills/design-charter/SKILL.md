@@ -22,6 +22,24 @@ in prose. The compiler produces values. If you find yourself about to write
 decision in the wrong place, and it will be the first of nine. See
 `docs/adr/0006-tokens-as-compiled-artifact.md`.
 
+## Three looks, not three settings
+
+A system pass offers three charters and asks for a commitment. The failure to
+avoid is **three variations of one idea** — three charters differing only in
+corner radius, presented as a choice about a design system.
+
+So a look commits across five families at once: type (scale ratio, weights,
+leading, measure), shape, space (including the grid base), colour (how much
+brand hue is in the greys) and motion. And the distinctness is **measured**:
+`lookDistinctness` reports which families actually moved, a set that moves
+fewer than three says so above the cards, and a set that moves none collapses
+to one option.
+
+Measure it on tier 1, and exclude the accent ramps. Tier 2 is *supposed* to be
+identical across looks — that is what naming roles is for — and brand,
+positive and critical come from the user's brief, which every look honours.
+Counting either makes every possible look set look alike.
+
 ## Sorting a rule into the right bucket
 
 Before adding anything to a charter, decide which of three things it is. Getting
@@ -127,20 +145,34 @@ Two things the implementation learned the hard way:
 
 ## Changing a charter that already has components
 
-Never regenerate blindly. The flow is:
+Never regenerate blindly. `atelier charter diff <before> <after> --system <dir>`
+classifies every generated component by **what it actually points at**, read
+from its own `tokens.css`:
 
-1. Compile the new tokens and **diff against the old**.
-2. Re-check every existing component against the new constraints *without
-   regenerating it*.
-3. Report three buckets: **unaffected** (references tokens whose values changed
-   — it already follows), **advisory** (now violates a preference), **breaking**
-   (now violates a constraint — usually contrast).
-4. The user chooses what to re-run. A re-run is seeded with the existing
-   primitive, so behaviour is preserved and only styling is reconsidered.
+| Verdict | Meaning | What to do |
+| --- | --- | --- |
+| `unaffected` | Nothing it references moved | Nothing |
+| `advisory` | Something moved; every charter constraint still holds | Re-run it |
+| `breaking` | A token it depends on is gone, or the charter fails its own verification | It cannot be regenerated as it stands |
 
-Most edits land in *unaffected*. That is the payoff of compiled tokens, and if a
-charter edit is breaking half the system, the components are escaping their
-tokens and that is the bug to fix.
+**A value change is advisory, not unaffected.** An earlier version of this
+skill said a component referencing a changed token "already follows" — it does
+follow, in the sense that its CSS still resolves. But contrast is measured
+against the colour that is actually painted, and target size is measured in a
+browser; neither can be concluded from the fact that the chain is intact. Only
+re-running the component checks them.
+
+**And advisory is not breaking.** A tool that called every colour change
+breaking gets switched off within a week. The command exits non-zero only on
+`breaking`, so it can sit in a hook.
+
+Expect a brand hue change to make *every* component advisory — in the
+eight-component reference system it moves 38 tokens and touches all eight. That
+is not components escaping their tokens; it is what pointing at
+`--at-brand-solid` means. Breaking is the one that says something is wrong.
+
+A re-run is seeded with the existing primitive, so behaviour is preserved and
+only styling is reconsidered.
 
 ## When reviewing a charter
 

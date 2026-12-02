@@ -26,3 +26,6 @@ once accepted; a changed mind produces a new record that supersedes the old one.
 | [0015](0015-directions-are-ladder-positions.md) | A design direction is a position on a ladder, not a set of values | Accepted |
 | [0016](0016-the-judge-abstains.md) | With no judge configured, tier 2 abstains rather than scores | Accepted |
 | [0017](0017-narrow-engine-api.md) | The studio talks to a narrow API, not a generic workflow server | Accepted |
+| [0018](0018-looks-are-seeded-archetypes.md) | Three looks are seeded archetypes, varying five families at once | Accepted |
+| [0019](0019-memory-is-a-file-of-decisions.md) | Memory is a readable file of decisions, and it moves the offer | Accepted |
+| [0020](0020-charter-edits-have-three-verdicts.md) | A charter edit reports three verdicts, not a diff | Accepted |

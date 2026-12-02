@@ -68,11 +68,12 @@ atelier/
     studio/          Next.js app — the only thing a user looks at
     engine/          Mastra service — agents, workflows, tools
   packages/
-    charter/         DesignCharter zod schemas + token compiler
-    forge-kit/       component codegen and package scaffolding
-    critic/          deterministic design and a11y checks
+    charter/         DesignCharter zod schemas, token compiler, look archetypes
+    forge-kit/       component codegen, design directions, package scaffolding
+    critic/          deterministic design and a11y checks, behavioural contracts
     preview/         sandboxed build-and-serve for generated components
-    contracts/       types shared across the HTTP boundary
+    memory/          this project's decisions, as a file anyone can read
+    contracts/       schemas shared across the HTTP boundary
   docs/
   .claude/skills/
 ```
