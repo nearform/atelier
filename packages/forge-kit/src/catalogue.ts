@@ -255,6 +255,10 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     ],
     storyTemplate: '<Slider variant="__VARIANT__"__PROPS__ aria-label="Volume" />',
     checkSelector: '.at-slider-thumb',
+    // Mid-range on purpose: starting at an end hides a stepping bug in one
+    // direction, because the clamp produces the same value as doing nothing.
+    interactionTemplate:
+      '<Slider defaultValue={40} min={0} max={100} step={1} aria-label="Volume" />',
     states: [
       { name: 'default', props: { defaultValue: 40 } },
       { name: 'min', props: { defaultValue: 0 } },

@@ -108,8 +108,17 @@ strand a keyboard user behind it.
 **A component opts in by claiming a pattern.** The claim in its plan selects
 the contract, so claiming `dialog` and not trapping focus is a broken claim
 rather than a missing feature. Contracts registered today: `dialog`, `tabs`,
-`radiogroup`. `slider` has a real keyboard contract — arrows step, Home/End
-jump — and none written yet; a test asserts that gap so it stays visible.
+`radiogroup`, `slider`.
+
+Each is the behaviour that pattern's users depend on and that nothing else in
+the suite can see:
+
+| Pattern | What the contract drives |
+| --- | --- |
+| `dialog` | Opens from its trigger by keyboard, moves focus in, has a backdrop, traps focus, Escape dismisses, focus returns to the trigger |
+| `tabs` | One tab stop, arrows traverse, a disabled tab stays reachable but unselectable, one Tab leaves the list |
+| `radiogroup` | One tab stop, arrows move *and* select, one Tab leaves the group |
+| `slider` | Arrows step symmetrically, Home and End jump to the ends, the declared range is never exceeded |
 
 The specimen and the interaction scenario are **different renderings on
 purpose**. A specimen is arranged to be looked at beside other components, so a

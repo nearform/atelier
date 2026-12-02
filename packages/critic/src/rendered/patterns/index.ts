@@ -1,6 +1,7 @@
 import type { PatternContract } from './contract.js'
 import { dialogModal } from './dialog-modal.js'
 import { radioGroupPattern } from './radiogroup.js'
+import { sliderPattern } from './slider.js'
 import { tabsPattern } from './tabs.js'
 
 export type { PatternContract, ContractContext } from './contract.js'
@@ -16,6 +17,7 @@ export const CONTRACTS: readonly PatternContract[] = [
   dialogModal,
   tabsPattern,
   radioGroupPattern,
+  sliderPattern,
 ]
 
 /** The contract for a claimed pattern, if one is registered. */

@@ -203,11 +203,14 @@ behaviour dialog contract · 0 finding(s)
 ```
 
 Contracts are keyed by the ARIA pattern a component claims, so the requirements
-come from the pattern rather than from someone writing steps. Three are
-registered — `dialog`, `tabs`, `radiogroup` — and each ships a fixture that
-renders correctly and behaves wrongly: a dialog with no trap and no Escape, a
-tablist with three tab stops, a radio group built as N independent buttons.
-Each of those passes every markup, contrast and ARIA check.
+come from the pattern rather than from someone writing steps. Four are
+registered — `dialog`, `tabs`, `radiogroup`, `slider` — and each ships a
+fixture that renders correctly and behaves wrongly: a dialog with no trap and
+no Escape, a tablist with three tab stops, a radio group built as N independent
+buttons, and a slider that only responds to dragging. Every one of those passes
+the markup, contrast and ARIA checks — a drag-only slider in particular has the
+right role, the right bounds and the right `aria-valuenow`, and is simply inert
+from the keyboard.
 
 The real UI SDK components pass all three contracts, which is the strongest
 evidence so far for the bet in [ADR-0002](adr/0002-ui-sdk-as-component-substrate.md):
@@ -220,8 +223,16 @@ page stayed blank, and the contract reported zero findings. It looked exactly
 like a pass. A scenario that fails to mount is now a P0 in its own right, and a
 missing scenario reports differently from a broken one.
 
-**Still uncovered:** `slider`'s keyboard contract. A test asserts no contract
-is registered for it, so the gap is visible rather than assumed.
+**Why the real components pass** is worth naming: UI SDK's slider is a real
+`<input type="range">`, visually hidden inside the thumb, so arrows, Home, End
+and the clamping come from the platform rather than from someone remembering
+to implement them. That is the substrate bet paying off in the least glamorous
+possible way.
+
+**Still uncovered:** `button`, `switch`, `checkbox` and `textbox` have no
+contracts. Their keyboard behaviour is mostly native and mostly a single key,
+which is why they are last rather than never — `switch` and `checkbox` at least
+owe a Space-toggles check.
 
 ### What M2 does not have
 

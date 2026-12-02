@@ -135,13 +135,13 @@ render no element at all.
 
 Behaviour is checked too, not just markup. A component that **claims** an ARIA
 pattern is driven against that pattern's contract — a modal must trap focus and
-return it, Escape must dismiss, a tablist must have one tab stop. Contracts
-exist for `dialog`, `tabs` and `radiogroup`; each ships a fixture that renders
-correctly and behaves wrongly, because a contract that never fires looks
-exactly like one that passes.
+return it, Escape must dismiss, a tablist must have one tab stop, a slider's
+arrows must step. Contracts exist for `dialog`, `tabs`, `radiogroup` and
+`slider`; each ships a fixture that renders correctly and behaves wrongly,
+because a contract that never fires looks exactly like one that passes.
 
-> Still uncovered: `slider`'s keyboard contract. A test asserts the gap so it
-> stays visible rather than assumed.
+> Still uncovered: `button`, `switch`, `checkbox`, `textbox`. Their keyboard
+> behaviour is largely native, which is why they are last rather than never.
 
 | Package | What it does | Tests |
 | --- | --- | --- |

@@ -88,6 +88,37 @@ describe('the radio group contract rejects N independent buttons', () => {
   }, 60_000)
 })
 
+describe('the slider contract rejects a drag-only slider', () => {
+  const outcome = checkInteractions({
+    componentDir: dir('naiveslider'),
+    componentName: 'naiveslider',
+    ariaPattern: 'slider',
+    tokensCss: ':root { --at-surface: #fff; --at-text: #111; }',
+    schemes: ['light'],
+  })
+
+  test('catches arrows not stepping the value', async () => {
+    const messages = (await outcome).findings.map((f) => f.message).join('\n')
+    expect(messages).toContain('ArrowRight did not increase')
+  }, 60_000)
+
+  test('catches End not jumping to the maximum', async () => {
+    const messages = (await outcome).findings.map((f) => f.message).join('\n')
+    expect(messages).toContain('End did not jump')
+  }, 60_000)
+
+  test('catches Home not jumping to the minimum', async () => {
+    const messages = (await outcome).findings.map((f) => f.message).join('\n')
+    expect(messages).toContain('Home did not jump')
+  }, 60_000)
+
+  test('every finding names a fix', async () => {
+    const found = (await outcome).findings
+    expect(found.length).toBeGreaterThan(2)
+    for (const f of found) expect(f.fix.length).toBeGreaterThan(10)
+  }, 60_000)
+})
+
 describe('the registry', () => {
   test('matches a claimed pattern by prefix', () => {
     expect(contractFor('dialog (modal)')?.pattern).toBe('dialog')
@@ -97,8 +128,10 @@ describe('the registry', () => {
   test('returns nothing for a pattern with no contract', () => {
     expect(contractFor('button')).toBeUndefined()
     expect(contractFor('switch')).toBeUndefined()
-    // Slider has a real keyboard contract (arrows step, Home/End jump) and no
-    // contract written yet. Asserted so the gap stays visible.
-    expect(contractFor('slider')).toBeUndefined()
+    expect(contractFor('checkbox')).toBeUndefined()
+  })
+
+  test('slider now has a contract', () => {
+    expect(contractFor('slider')?.pattern).toBe('slider')
   })
 })
