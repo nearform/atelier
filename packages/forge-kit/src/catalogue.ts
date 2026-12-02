@@ -167,6 +167,142 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
       { name: 'second-selected', props: { defaultValue: 'activity' } },
     ],
   },
+
+  {
+    name: 'radio',
+    displayName: 'RadioGroup',
+    reactExport: 'RadioGroup',
+    ariaPattern: 'radiogroup / radio',
+    keywords: ['radio', 'radiogroup'],
+    // The consumer supplies the options; the indicator inside each Radio is
+    // fixed, which is what `nestedIn` is for.
+    composition: 'compound',
+    parts: [
+      { source: 'RadioGroup', as: 'RadioGroup', className: 'at-radio-group', carriesVariant: true },
+      { source: 'Radio', as: 'Radio', className: 'at-radio' },
+      {
+        source: 'RadioIndicator',
+        as: 'RadioIndicator',
+        className: 'at-radio-indicator',
+        nested: true,
+        nestedIn: 'Radio',
+        before: true,
+      },
+    ],
+    storyTemplate: `<RadioGroup variant="__VARIANT__"__PROPS__ aria-label="Plan">
+      <Radio value="free">Free</Radio>
+      <Radio value="pro">Pro</Radio>
+      <Radio value="team" disabled>Team</Radio>
+    </RadioGroup>`,
+    checkSelector: '.at-radio',
+    states: [
+      { name: 'default', props: { defaultValue: 'free' } },
+      { name: 'hover', props: { defaultValue: 'free' }, pseudo: 'hover' },
+      { name: 'focus-visible', props: { defaultValue: 'free' }, pseudo: 'focus-visible' },
+      { name: 'second-selected', props: { defaultValue: 'pro' } },
+      { name: 'group-disabled', props: { defaultValue: 'free', disabled: true } },
+    ],
+  },
+
+  {
+    name: 'slider',
+    displayName: 'Slider',
+    reactExport: 'Slider',
+    ariaPattern: 'slider',
+    keywords: ['slider', 'range'],
+    // Four levels with exactly one correct arrangement.
+    composition: 'composed',
+    parts: [
+      { source: 'Slider', as: 'Slider', className: 'at-slider', carriesVariant: true },
+      {
+        source: 'SliderControl', as: 'SliderControl', className: 'at-slider-control',
+        nested: true,
+      },
+      {
+        source: 'SliderTrack', as: 'SliderTrack', className: 'at-slider-track',
+        nested: true, nestedIn: 'SliderControl',
+      },
+      {
+        source: 'SliderIndicator', as: 'SliderIndicator', className: 'at-slider-indicator',
+        nested: true, nestedIn: 'SliderTrack',
+      },
+      {
+        source: 'SliderThumb', as: 'SliderThumb', className: 'at-slider-thumb',
+        nested: true, nestedIn: 'SliderControl',
+        // The hidden <input role="slider"> lives in here and is what needs
+        // the accessible name.
+        forwardProps: ['aria-label', 'aria-labelledby'],
+      },
+    ],
+    storyTemplate: '<Slider variant="__VARIANT__"__PROPS__ aria-label="Volume" />',
+    checkSelector: '.at-slider-thumb',
+    states: [
+      { name: 'default', props: { defaultValue: 40 } },
+      { name: 'min', props: { defaultValue: 0 } },
+      { name: 'max', props: { defaultValue: 100 } },
+      { name: 'focus-visible', props: { defaultValue: 40 }, pseudo: 'focus-visible' },
+      { name: 'hover', props: { defaultValue: 40 }, pseudo: 'hover' },
+      { name: 'disabled', props: { defaultValue: 40, disabled: true } },
+    ],
+  },
+
+  {
+    name: 'dialog',
+    displayName: 'Dialog',
+    reactExport: 'Dialog',
+    ariaPattern: 'dialog (modal)',
+    keywords: ['dialog', 'modal'],
+    composition: 'compound',
+    parts: [
+      // Renders no element of its own — styling it would be a no-op.
+      { source: 'Dialog', as: 'Dialog', className: '', logical: true },
+      { source: 'DialogTrigger', as: 'DialogTrigger', className: 'at-dialog-trigger' },
+      { source: 'DialogBackdrop', as: 'DialogBackdrop', className: 'at-dialog-backdrop' },
+      {
+        source: 'DialogContent', as: 'DialogContent', className: 'at-dialog-content',
+        carriesVariant: true,
+      },
+      { source: 'DialogTitle', as: 'DialogTitle', className: 'at-dialog-title' },
+      {
+        source: 'DialogDescription', as: 'DialogDescription',
+        className: 'at-dialog-description',
+      },
+      { source: 'DialogClose', as: 'DialogClose', className: 'at-dialog-close' },
+    ],
+    // `inline` keeps the content in place instead of portalling it to <body>.
+    // UI SDK does not position the content or mark it as inline — placement is
+    // ours — so the specimen says `data-inline` itself and the recipe takes
+    // it out of the fixed, viewport-centred layout a real modal needs.
+    // A story is a specimen: one that takes over the whole page cannot be
+    // shown beside others, and a modal measured on top of every other story
+    // measures the wrong thing.
+    //
+    // The backdrop is left out of the specimen for the same reason: it is
+    // `position: fixed; inset: 0`, so in a page of specimens it dims every
+    // other component rather than this one.
+    //
+    // The cost is real and worth stating plainly: the portal, the backdrop,
+    // the focus trap and the dismissal behaviour are NOT covered by the
+    // rendered checks. They need an interaction check that opens the dialog
+    // from its trigger and measures the result on its own page — the first
+    // thing to add after the human-in-the-loop step. `DialogBackdrop` is still
+    // exported and styled; it is simply not exercised.
+    storyTemplate: `<Dialog__PROPS__>
+      <DialogTrigger>Open</DialogTrigger>
+      <DialogContent inline data-inline variant="__VARIANT__">
+        <DialogTitle>Delete workspace</DialogTitle>
+        <DialogDescription>
+          This removes every project in it. It cannot be undone.
+        </DialogDescription>
+        <DialogClose>Cancel</DialogClose>
+      </DialogContent>
+    </Dialog>`,
+    checkSelector: '.at-dialog-content',
+    states: [
+      // Every story opens it: a dialog measured closed is a dialog not measured.
+      { name: 'open', props: { defaultOpen: true } },
+    ],
+  },
 ]
 
 export function findInCatalogue(brief: string): CatalogueEntry | undefined {

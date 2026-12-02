@@ -95,11 +95,24 @@ rendered  24 stories × 2 schemes · 0 finding(s)
 Nothing reaches the output directory until every gate passes; the pass stages
 into a temp directory and moves only on success.
 
-### Five components, and what adding them taught
+### Eight components, and what adding them taught
 
 Button alone did not prove the pipeline generalised, so the catalogue and the
-recipes now cover **Button, Switch, Checkbox, Input and Tabs** — chosen to
-exercise three different compositions:
+recipes now cover **Button, Switch, Checkbox, Input, Tabs, RadioGroup, Slider
+and Dialog** — chosen to exercise three different compositions, and then three
+structural shapes the first five never touched: a part nested inside another
+part (the radio's dot), a four-level fixed structure (the slider), and a root
+that renders no element at all (the dialog).
+
+| | |
+| --- | --- |
+| `nestedIn` | a part nests inside a non-root part — a radio's indicator belongs in each `Radio`, not in the group |
+| recursion | the emitter renders nested parts to any depth; one level and stop leaves a slider quietly missing most of itself |
+| `before` | a radio's dot goes to the left of its label, which is the consumer's children — appending is right for a switch's thumb and wrong here |
+| `logical` | `Dialog` takes children and options and renders nothing, so a className on it silently does nothing. Logical parts are re-exported untouched and the styling moves to the part that is an element |
+| `forwardProps` | a slider's real focusable element is a hidden `<input role="slider">` inside the thumb; a name on the outer group does not name it |
+
+The three compositions:
 
 | Composition | Meaning | Components |
 | --- | --- | --- |
@@ -119,6 +132,23 @@ control *dimensions*, which are not the same as gaps. Reaching into
 said so, seven times. The charter now emits `--at-fill`, `--at-fill-hover`,
 `--at-fill-subtle`, `--at-control-sm|md|lg` and `--at-inset-hairline`, and
 `--at-fill` is contrast-verified against the surface like any other UI colour.
+
+### The bug that nearly got away
+
+The dialog's root is a logical part with no class, so `tokens.css` emitted a
+selector list beginning with a bare `.` — which is invalid CSS, and a browser
+discards **the whole rule**. Every tier-3 token in it went undeclared. The
+component rendered completely unstyled.
+
+Every static check passed, because they read the text and the text does declare
+those tokens. The typecheck passed. The rendered checks passed, because the
+element existed and its (transparent) background happened to clear contrast
+against the page.
+
+Only looking at it caught it. There is now a `css-syntax` check that rejects an
+empty class or id in a selector, with the fixture that reproduces this exact
+bug — but the honest lesson is that **a check which validates text cannot tell
+you the text is valid CSS**, and nothing in the tier-1 suite was asking.
 
 ### Four more bugs, all caught by a gate
 
@@ -141,6 +171,20 @@ And one that was my plumbing rather than the design: `checkSelector` existed in
 the plan but was never passed to the rendered check, so Tabs was measured on its
 *container* — where hover and focus genuinely do look identical. The check was
 right; it was pointed at the wrong element.
+
+### Three more from the new components
+
+- **Chromium's dark-mode `ButtonFace` showed through a radio.** `.at-radio`
+  renders as a `<button>` and the recipe never set a background, so the UA grey
+  (`rgb(107,107,107)`) took over in dark and dropped the label to 3.1:1. Any
+  part built on a native control has to reset `appearance`, `background` and
+  `border` explicitly — the same family as the `color-scheme` bug from M1.
+- **A slider's label went to the wrong element.** `aria-label` on the outer
+  `role="group"` does not name the hidden `<input role="slider">` that actually
+  takes focus, and axe said so on every story.
+- **A focus ring on an element that never receives focus.** The slider's
+  `:focus-visible` rule was on the thumb; focus lands on the input inside it.
+  `:has(:focus-visible)` is what makes the ring follow the real focus.
 
 **The checked Checkbox had no checkmark.** It was a blue box: state carried by
 colour alone, which fails in greyscale and for colour-blind users, and which is

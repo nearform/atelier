@@ -1,5 +1,8 @@
 import type { Recipe } from './types.js'
 import { button } from './button.js'
+import { dialog } from './dialog.js'
+import { radio } from './radio.js'
+import { slider } from './slider.js'
 import { checkbox } from './checkbox.js'
 import { input } from './input.js'
 import { switchRecipe } from './switch.js'
@@ -19,4 +22,7 @@ export const RECIPES: Record<string, Recipe> = {
   checkbox,
   input,
   tabs,
+  radio,
+  slider,
+  dialog,
 }

@@ -91,6 +91,27 @@ export function checkCssTokens(css: string, context: TokenContext): Finding[] {
     if (decl.prop.startsWith('--')) declared.add(decl.prop)
   })
 
+  // A malformed selector voids its whole rule in the browser while the file
+  // still reads correctly on disk — every declaration inside simply never
+  // applies. The token checks cannot see that: they read the text, and the
+  // text says the token is declared.
+  root.walkRules((rule) => {
+    for (const selector of rule.selectors) {
+      if (/(^|[\s,>+~])[.#](\s|$|,)/.test(selector) || /[.#]$/.test(selector.trim())) {
+        findings.push({
+          rule: 'css-syntax',
+          severity: 0,
+          message: `\`${rule.selector}\` contains an empty class or id selector.`,
+          fix: 'Drop the empty part. A browser discards the entire rule, so every declaration in it is silently lost.',
+          file: context.file,
+          line: rule.source?.start?.line,
+          column: rule.source?.start?.column,
+        })
+        break
+      }
+    }
+  })
+
   root.walkDecls((decl) => {
     const isTokenDefinition = decl.prop.startsWith('--')
     const bare = withoutVars(decl.value)

@@ -5,7 +5,7 @@
  * fixable in one place, and the same plan produces the same files for every
  * framework. A model writing four adapters produces four subtly different ones.
  */
-import type { ComponentPlan, StyleRule } from '../plan.js'
+import type { ComponentPart, ComponentPlan, StyleRule } from '../plan.js'
 
 export type EmittedFile = { path: string; contents: string }
 
@@ -25,10 +25,12 @@ export function emitTokensCss(plan: ComponentPlan): EmittedFile {
   )
   // Declared on the root AND on any part that can be rendered outside it, so a
   // compound component's parts still resolve when the consumer arranges them.
-  const scopes = [
-    `.${plan.parts[0]!.className}`,
-    ...plan.parts.slice(1).filter((p) => !p.nested).map((p) => `.${p.className}`),
-  ]
+  // A logical part has no class, and a bare "." in a selector list is invalid
+  // CSS — the browser drops the WHOLE rule, so every token in it silently goes
+  // undeclared while the file still looks correct on disk.
+  const scopes = plan.parts
+    .filter((p) => !p.nested && p.className.length > 0)
+    .map((p) => `.${p.className}`)
   return {
     path: `${plan.name}/tokens.css`,
     contents: `${GENERATED(`${plan.displayName} tokens`)}
@@ -65,89 +67,87 @@ export function emitReactAdapter(plan: ComponentPlan): EmittedFile {
   const variantUnion = plan.variants.map((v) => `'${v.name}'`).join(' | ')
   const defaultVariant = plan.variants[0]!.name
   const root = plan.parts[0]!
-  const nested = plan.parts.filter((p) => p.nested)
-  const standalone = plan.parts.filter((p) => !p.nested && p !== root)
-
   const imports = plan.parts.map((p) => `${p.source} as Base${p.source}`).join(', ')
 
-  const wrapper = (
-    part: typeof root,
-    options: { variant: boolean; children?: string },
-  ) => {
-    const name = part.as
-    const extra = options.variant
+  /** Parts that render automatically inside `parent`. */
+  const childrenOf = (parent: ComponentPart) =>
+    plan.parts.filter(
+      (p) => p.nested && (p.nestedIn ?? root.as) === parent.as,
+    )
+
+  /** Parts the consumer composes themselves: not nested anywhere. */
+  const standalone = plan.parts.filter((p) => p !== root && !p.nested)
+
+  /**
+   * Render a part's automatic children, recursively.
+   *
+   * A slider is four levels deep — control > track > indicator, with the thumb
+   * beside the track — so rendering one level and stopping produces a
+   * component that is quietly missing most of itself.
+   */
+  const nestedJsx = (parent: ComponentPart, depth = 3, position: 'before' | 'after' = 'after'): string =>
+    childrenOf(parent)
+      .filter((p) => (p.before ? 'before' : 'after') === position)
+      .map((p) => {
+        const pad = '  '.repeat(depth)
+        const inner = nestedJsx(p, depth + 1, 'before') + nestedJsx(p, depth + 1, 'after')
+        const body = p.children ?? ''
+        const forwarded = (p.forwardProps ?? [])
+          .map((prop) => ` ${prop}={props[${JSON.stringify(prop)}]}`)
+          .join('')
+        return inner
+          ? `\n${pad}<Base${p.source} className="${p.className}"${forwarded}>${body}${inner}\n${pad}</Base${p.source}>`
+          : `\n${pad}<Base${p.source} className="${p.className}"${forwarded}>${body}</Base${p.source}>`
+      })
+      .join('')
+
+  const component = (part: ComponentPart, isRootName: boolean) => {
+    const name = isRootName ? plan.displayName : part.as
+    const isRoot = part.carriesVariant === true
+    const variantBit = isRoot
       ? `\n  /** Visual emphasis. Does not change behaviour. */\n  variant?: ${plan.displayName}Variant`
       : ''
-    const destructure = options.variant
+    const destructure = isRoot
       ? `{ variant = '${defaultVariant}', className, children, ...props }`
       : '{ className, children, ...props }'
-    const variantAttr = options.variant ? '\n      data-variant={variant}' : ''
-    const body = options.children
-      ? `\n      {children ?? ${options.children}}`
-      : '\n      {children}'
+    const variantAttr = isRoot ? '\n      data-variant={variant}' : ''
+    const doc = isRootName
+      ? `/**
+ * ${plan.displayName} — ARIA pattern: ${plan.ariaPattern}.
+ *
+ * Behaviour, state and accessibility come from ${plan.shipped!.corePackage};
+ * this wrapper adds the design system's styling and nothing else. Keeping it
+ * that thin is what lets the library's own fixes reach this component.
+ */
+`
+      : ''
 
     return `export type ${name}Props =
   Omit<ComponentProps<typeof Base${part.source}>, 'children'> & {
-  children?: ReactNode${extra}
+  children?: ReactNode${variantBit}
 }
 
-export function ${name}(${destructure}: ${name}Props) {
+${doc}export function ${name}(${destructure}: ${name}Props) {
   return (
     <Base${part.source}
       {...props}${variantAttr}
       className={['${part.className}', className].filter(Boolean).join(' ')}
-    >${body}
+    >
+      ${nestedJsx(part, 3, 'before')}{children}${nestedJsx(part, 3, 'after')}
     </Base${part.source}>
   )
 }`
   }
 
-  const rootBody =
-    plan.composition === 'composed'
-      ? `\n      {children}${nested
-          .map(
-            (p) =>
-              `\n      <Base${p.source} className="${p.className}">${
-                p.children ?? ''
-              }</Base${p.source}>`,
-          )
-          .join('')}`
-      : '\n      {children}'
+  // A logical part renders no element, so there is nothing to put a class on.
+  // Re-export it untouched rather than wrapping it in something that looks
+  // like it styles the component and does not.
+  const reexports = plan.parts
+    .filter((p) => p.logical)
+    .map((p) => `export { ${p.source} as ${p.as} } from '${reactPackage}'`)
 
-  // UI SDK parts accept a render-prop child — `ReactNode | ((state) => ReactNode)`.
-  // A wrapper that composes a fixed inner structure cannot honour that form, so
-  // it narrows `children` to ReactNode rather than pretending to accept both.
-  const rootComponent = `export type ${plan.displayName}Props =
-  Omit<ComponentProps<typeof Base${root.source}>, 'children'> & {
-  children?: ReactNode
-  /** Visual emphasis. Does not change behaviour. */
-  variant?: ${plan.displayName}Variant
-}
-
-/**
- * ${plan.displayName} — ARIA pattern: ${plan.ariaPattern}.
- *
- * Behaviour, state and accessibility come from ${plan.shipped.corePackage};
- * this wrapper adds the design system's styling and nothing else. Keeping it
- * that thin is what lets the library's own fixes reach this component.
- */
-export function ${plan.displayName}({
-  variant = '${defaultVariant}',
-  className,
-  children,
-  ...props
-}: ${plan.displayName}Props) {
-  return (
-    <Base${root.source}
-      {...props}
-      data-variant={variant}
-      className={['${root.className}', className].filter(Boolean).join(' ')}
-    >${rootBody}
-    </Base${root.source}>
-  )
-}`
-
-  const parts = standalone.map((p) => wrapper(p, { variant: false, children: p.children }))
+  const styled = [root, ...standalone].filter((p) => !p.logical)
+  const blocks = styled.map((p) => component(p, p === root))
 
   return {
     path: `${plan.name}/react.tsx`,
@@ -164,9 +164,13 @@ export type ${plan.displayName}Variant = ${variantUnion}
  * names those inconsistently — Button exports \`ButtonProps\`, Switch exports
  * \`SwitchOptions\`, Checkbox exports none at all — so importing a name works
  * for one component and breaks the next.
+ *
+ * \`children\` is narrowed to ReactNode: UI SDK parts also accept a render prop
+ * (\`(state) => ReactNode\`), which a wrapper composing a fixed inner structure
+ * cannot honour.
  */
 
-${rootComponent}${parts.length ? `\n\n${parts.join('\n\n')}` : ''}
+${reexports.length ? `${reexports.join('\n')}\n\n` : ''}${blocks.join('\n\n')}
 `,
   }
 }
@@ -174,8 +178,11 @@ ${rootComponent}${parts.length ? `\n\n${parts.join('\n\n')}` : ''}
 export function emitStories(plan: ComponentPlan): EmittedFile {
   // Only import the parts the template actually mentions, so a compound
   // component's unused parts do not show up as dead imports.
+  // `__PROPS__` sits directly against the tag name in a template, so a tag is
+  // "<Name" followed by whitespace, a slash, a close bracket, or the
+  // placeholder itself.
   const used = plan.parts.filter((p) =>
-    new RegExp(`<${p.as}[\\s/>]`).test(plan.storyTemplate),
+    new RegExp(`<${p.as}(?:[\\s/>]|__PROPS__)`).test(plan.storyTemplate),
   )
   const imported = (used.length ? used : [plan.parts[0]!]).map((p) => p.as)
 

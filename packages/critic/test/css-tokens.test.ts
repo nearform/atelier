@@ -123,6 +123,32 @@ describe('token-chain', () => {
   })
 })
 
+describe('css-syntax', () => {
+  // The bug this exists for: a logical part with no class emitted
+  // `., .at-dialog-trigger { ... }`, which a browser discards WHOLE. Every
+  // token inside went undeclared while the file still read correctly, and
+  // every token check passed because the text does declare them.
+  test('rejects an empty class in a selector list', () => {
+    const found = rules('., .at-dialog-trigger { --at-dialog-bg: var(--at-surface); }')
+    expect(found).toContain('css-syntax')
+  })
+
+  test('rejects a trailing dot', () => {
+    expect(rules('.at-button . { color: var(--at-text); }')).toContain('css-syntax')
+  })
+
+  test('accepts an ordinary selector list', () => {
+    const css = '.at-dialog-content, .at-dialog-trigger { color: var(--at-text); }'
+    expect(rules(css)).toEqual([])
+  })
+
+  test('accepts descendant and attribute selectors', () => {
+    const css =
+      '.at-radio[data-checked] .at-radio-indicator::after { color: var(--at-text); }'
+    expect(rules(css)).toEqual([])
+  })
+})
+
 describe('findings are actionable', () => {
   test('every finding names a fix and a location', () => {
     const found = checkCssTokens('.button { background: #fff; padding: 9px; }', context)

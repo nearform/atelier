@@ -65,12 +65,47 @@ export type ComponentPart = {
   as: string
   /** The CSS class this part carries: 'at-switch-thumb'. */
   className: string
-  /** For `composed`: render it inside the root automatically. */
+  /** For `composed`: render it inside its parent automatically. */
   nested?: boolean
+  /**
+   * Which part it nests inside, by `as` name. Defaults to the root.
+   *
+   * A radio group's indicator belongs inside each Radio, not inside the group
+   * — so "nested" alone cannot say where something goes once a component is
+   * more than two levels deep.
+   */
+  nestedIn?: string
   /** Fixed children, for parts that need content (an indicator glyph). */
   children?: string
+  /**
+   * Render this nested part BEFORE the parent's own children.
+   *
+   * A radio's dot belongs to the left of its label, and the label is the
+   * consumer's children — so appending is wrong for it and right for a
+   * switch's thumb.
+   */
+  before?: boolean
   /** Where the variant attribute goes. Only the root, normally. */
   carriesVariant?: boolean
+  /**
+   * A part that renders no element of its own — a context provider.
+   *
+   * `Dialog` and `Select` roots are like this: they take children and options
+   * and render nothing. Giving one a className silently does nothing, so these
+   * are re-exported untouched and the styling moves to the part that is
+   * actually an element.
+   */
+  logical?: boolean
+  /**
+   * Props the wrapper should pass down to this nested part.
+   *
+   * A slider's real focusable element is a visually-hidden
+   * `<input role="slider">` inside the thumb, and an accessible name on the
+   * outer group does not name it — axe says "form elements must have labels",
+   * and it is right. The wrapper owns the thumb, so the wrapper forwards the
+   * name to it.
+   */
+  forwardProps?: string[]
 }
 
 export type ComponentPlan = {

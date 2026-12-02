@@ -127,9 +127,17 @@ atelier component charter.json "Button: primary, secondary, ghost, danger"
 # 20 stories × 2 schemes · 0 findings
 ```
 
-Five components generate clean today — **Button, Switch, Checkbox, Input,
-Tabs** — covering the three compositions a design system needs: one element,
-a fixed inner structure, and parts the consumer arranges.
+Eight components generate clean today — **Button, Switch, Checkbox, Input,
+Tabs, RadioGroup, Slider, Dialog** — covering the three compositions a design
+system needs (one element, a fixed inner structure, parts the consumer
+arranges) plus parts nested inside parts, four-level structures, and roots that
+render no element at all.
+
+> Not covered: a dialog's portal, backdrop, focus trap and dismissal. Its
+> specimen renders inline so it can be shown and measured beside other
+> components, which means those behaviours need an interaction check of their
+> own. Stated here because an uncovered behaviour that nobody names is an
+> uncovered behaviour everyone assumes is covered.
 
 | Package | What it does | Tests |
 | --- | --- | --- |

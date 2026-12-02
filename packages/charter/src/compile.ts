@@ -179,6 +179,12 @@ export function compile(charter: Charter): Compiled {
     '--at-control-md': 'var(--at-space-6)',
     '--at-control-lg': 'var(--at-space-8)',
 
+    // Container widths. A dialog and a slider both need to be *some* width,
+    // and reaching into the spacing scale for it is a tier-1 escape.
+    '--at-width-sm': 'var(--at-space-24)',
+    '--at-width-md': 'var(--at-space-32)',
+    '--at-width-lg': 'var(--at-space-48)',
+
     '--at-measure': `${charter.typography.measure.max}ch`,
     '--at-target-min': rem(charter.constraints.targetSize.min),
 
@@ -221,6 +227,13 @@ export function compile(charter: Charter): Compiled {
       '--at-fill': 'var(--at-neutral-9)',
       '--at-fill-hover': 'var(--at-neutral-10)',
       '--at-fill-subtle': 'var(--at-neutral-5)',
+
+      // The dimming layer behind a modal. It must be the DARK end of whichever
+      // scheme is active — `--at-neutral-12` is near-black in a light scheme
+      // and near-white in a dark one, so naming it directly gives dark mode a
+      // white scrim that brightens the page instead of dimming it. Same trap
+      // as the ink token, in a different place.
+      '--at-scrim': inkToken,
 
       '--at-border-subtle': 'var(--at-neutral-6)',
       '--at-border': 'var(--at-neutral-7)',

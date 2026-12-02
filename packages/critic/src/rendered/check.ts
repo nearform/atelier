@@ -120,6 +120,30 @@ async function bundleStories(
 const AXE_SOURCE = () =>
   readFileSync(require_.resolve('axe-core/axe.min.js'), 'utf8')
 
+/**
+ * Axe rules that judge a PAGE, not a component.
+ *
+ * These are real requirements — a page does need landmarks, a title and a lang
+ * — but a single component rendered in a harness can never satisfy them, and a
+ * check that fails on every component for a reason the component cannot fix is
+ * noise that teaches people to ignore the output. They belong to whoever
+ * assembles the page, which is explicitly not what Atelier builds (docs/01).
+ */
+const PAGE_SCOPE_RULES = [
+  'region',
+  'bypass',
+  'landmark-one-main',
+  'landmark-unique',
+  'landmark-complementary-is-top-level',
+  'page-has-heading-one',
+  'html-has-lang',
+  'html-lang-valid',
+  'html-xml-lang-mismatch',
+  'document-title',
+  'meta-viewport',
+  'frame-title',
+]
+
 function harnessHtml(tokensCss: string, scheme: 'light' | 'dark'): string {
   return `<!doctype html><html lang="en" data-scheme="${scheme}"><head>
 <meta charset="utf-8"><title>atelier harness</title>
@@ -271,12 +295,18 @@ export async function checkRendered(opts: RenderedCheckOptions): Promise<Finding
         }
 
         // --- aria-conformance ----------------------------------------------
-        const axeResult = (await page.evaluate(async () => {
+        // Scoped to the whole body, not to the mount point. A dialog, a
+        // select popup and a tooltip all PORTAL their content out of the tree
+        // they were rendered in — scoping axe to the mount silently skips
+        // exactly the parts with the hardest ARIA to get right. The harness
+        // body holds nothing but the mount, so there is no noise to exclude.
+        const axeResult = (await page.evaluate(async (excluded: string[]) => {
           const api = (window as never as { axe: { run: (c: unknown, o: unknown) => Promise<unknown> } }).axe
-          return api.run(document.getElementById('mount'), {
+          return api.run(document.body, {
             resultTypes: ['violations'],
+            rules: Object.fromEntries(excluded.map((id) => [id, { enabled: false }])),
           })
-        })) as { violations: Array<{ id: string; impact: string; help: string; nodes: Array<{ failureSummary?: string }> }> }
+        }, PAGE_SCOPE_RULES)) as { violations: Array<{ id: string; impact: string; help: string; nodes: Array<{ failureSummary?: string }> }> }
 
         for (const violation of axeResult.violations) {
           // Colour contrast is measured above against the REAL background;
