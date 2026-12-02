@@ -107,6 +107,24 @@ and radius scales, the motion set — are in
 [`references/scales.md`](references/scales.md). The full token tier contract is
 in [`references/tokens.md`](references/tokens.md).
 
+## Palette steps are solved, not chosen
+
+`packages/charter` finds steps 8, 11 and 12 by binary search against step 1 —
+the lightest value that still clears the target. Do not replace a solved step
+with a hand-picked lightness: a curve that looks right for one hue in one
+scheme is a guess, and solving is what removes the hand-tuning pass.
+
+Two things the implementation learned the hard way:
+
+- **Steps 9–10 are the solid family, not part of the ramp.** They carry the
+  brand's own lightness, so step 11 can sit between them by luminance. Asserting
+  one monotonic run from 1 to 12 is wrong. The invariants are in `checkRamp`.
+- **"Ink" is scheme-dependent.** The dark end of a light scheme is
+  `--at-neutral-12`; the dark end of a *dark* scheme is `--at-neutral-1`.
+  Verifying against an abstract near-black while emitting `var(--at-neutral-12)`
+  reports 5.3:1 for a button that renders at 2.2:1. Always verify the colour you
+  actually emit.
+
 ## Changing a charter that already has components
 
 Never regenerate blindly. The flow is:

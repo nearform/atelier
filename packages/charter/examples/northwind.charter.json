@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "name": "Northwind",
+  "intent": {
+    "voice": "Confident and plain. A tool for professionals, not a product tour.",
+    "shape": "Softly rounded. Controls 8px, cards 12px. Never pills, never sharp.",
+    "density": "Dense but not cramped — six-hour sessions, lots of tabular data.",
+    "motion": "Quick and unremarkable. Things settle, they do not bounce.",
+    "references": ["Linear's restraint", "Stripe's form craft"],
+    "avoid": ["purple gradients", "glassmorphism", "oversized hero type", "gradient text"]
+  },
+  "typography": {
+    "families": {
+      "sans": ["Söhne", "system-ui", "sans-serif"],
+      "mono": ["Berkeley Mono", "ui-monospace", "monospace"]
+    },
+    "baseSize": 16,
+    "scale": { "ratio": 1.2, "steps": [-1, 0, 1, 2, 3, 4, 5] },
+    "lineHeight": { "body": 1.55, "heading": 1.15, "control": 1 },
+    "measure": { "min": 60, "max": 72 },
+    "weights": { "body": 400, "emphasis": 500, "heading": 600 }
+  },
+  "color": {
+    "neutral": { "hue": 250, "chroma": 0.006 },
+    "accents": {
+      "brand": { "hue": 243, "chroma": 0.17 },
+      "positive": { "hue": 150, "chroma": 0.14 },
+      "critical": { "hue": 25, "chroma": 0.19 }
+    },
+    "schemes": ["light", "dark"]
+  },
+  "space": { "base": 4, "steps": [0, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48] },
+  "shape": { "control": 8, "card": 12, "surface": 16, "full": 9999 },
+  "motion": { "reducedMotion": "respect" },
+  "constraints": {}
+}

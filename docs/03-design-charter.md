@@ -134,6 +134,13 @@ later "this component predates the type-scale change" report possible.
 └─────────────────────────────────────────────────────────────┘
 ```
 
+> **Steps 9–10 are not part of the ramp.** They are the *solid family* and
+> carry the brand's own lightness, so step 11 can sit between them by
+> luminance. Our first invariant asserted one monotonic run from 1 to 12; it
+> was simply wrong about what a palette is. The real invariants are: 1–8
+> monotonic, 10 further than 9, 11 further than both 8 and 10, 12 further than
+> 11. ([M1](09-m0-findings.md) and `packages/charter`'s `checkRamp`.)
+
 Three rules, each a check in `packages/critic`:
 
 1. **A literal value in component CSS is an error.** No `#1a1a1a`, no `12px`
@@ -169,10 +176,17 @@ Three consequences that matter:
 
 - **Steps are perceptually even.** Walking lightness in sRGB hex gives you steps
   that look bunched in the midtones. In OKLCH they do not.
+- **Steps that carry a contrast requirement are solved against it, not chosen.**
+  Steps 8, 11 and 12 are found by binary search against step 1 — the lightest
+  value that still clears the target. A hand-picked lightness is a guess that
+  happens to work for one hue in one scheme; solving works for every hue in
+  every scheme, and removes the hand-tuning pass that generating a palette
+  exists to avoid.
 - **Contrast is predictable, then verified anyway.** The compiler computes the
   real WCAG ratio for every semantic pair it emits and fails the build if a pair
   used for text misses the charter's constraint. Predictable is not the same as
-  correct, so we check.
+  correct, so we check — and M1 found two genuine bugs this way that no amount
+  of careful curve-picking would have caught.
 - **Neutrals are tinted by construction.** `neutral.chroma` defaults to `0.006`
   and the compiler refuses `0`. Pure grey next to a saturated brand colour reads
   as dirty; a neutral carrying a trace of the brand hue reads as intentional.

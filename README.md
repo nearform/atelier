@@ -111,10 +111,19 @@ here, because that is what it is for.
 
 ## Status
 
-**M0 complete.** The substrate spike ran on 2026-12-02 and all four probes
-passed — see [09 — M0 findings](docs/09-m0-findings.md). Spike code is in
-[`spikes/`](spikes/); there is no application code yet. M1 is next on the
-[roadmap](docs/08-roadmap.md).
+**M0 and M1 complete** (2026-12-02). The substrate is proven and the charter
+pipeline is built and tested.
+
+```bash
+atelier charter init --name Northwind --brand '#5b5bd6'
+atelier charter compile charter.json --out tokens.css
+atelier specimen charter.json --out specimen.html
+```
+
+`packages/charter` (209 tests) compiles a charter into three tiers of tokens
+with every contrast pair verified; `packages/critic` (23 tests) enforces token
+discipline; `apps/cli` drives both. M2 — one component end to end — is next on
+the [roadmap](docs/08-roadmap.md).
 
 What M0 settled:
 

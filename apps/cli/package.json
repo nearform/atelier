@@ -1,0 +1,17 @@
+{
+  "name": "@atelier/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "atelier": "./src/main.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@atelier/charter": "workspace:*",
+    "@atelier/critic": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

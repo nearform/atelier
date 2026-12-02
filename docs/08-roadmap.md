@@ -23,16 +23,48 @@ The biggest change was not a risk being retired but a discovery: UI SDK ships
 ~60 complete primitives, so most components are a styling problem rather than a
 code-generation problem ([ADR-0013](adr/0013-prefer-shipped-primitives.md)).
 
-## M1 — Charter and tokens (2 weeks)
+## M1 — Charter and tokens ✅ *complete, 2026-12-02*
 
-- [ ] `packages/charter`: Zod schema, OKLCH palette generation, three-tier token
-      compiler, contrast verification.
-- [ ] `packages/critic`: the source checks — token escape, tier, chain, scale.
-- [ ] CLI: `atelier charter init` from a short brief, emitting `tokens.css`.
-- [ ] A specimen page rendered from a charter.
+- [x] `packages/charter`: Zod schema, OKLCH palette generation, three-tier token
+      compiler, contrast verification. **209 tests**, including the published
+      OKLCH reference values and every ramp invariant across 12 hues × 2 schemes.
+- [x] `packages/critic`: `token-escape`, `token-tier`, `token-chain`,
+      `no-atelier-import`. **23 tests**, each with a passing *and* a failing
+      fixture.
+- [x] CLI: `atelier charter init | compile | specimen | check`.
+- [x] A specimen page rendered from a charter, in both schemes.
 
-**Exit criterion:** a charter in, a correct, verified, dark-mode-complete token
-set out, with a specimen you can look at.
+**Exit criterion met.** A charter goes in; 153 tokens and 44 verified contrast
+pairs come out; the specimen renders in light and dark. Verified by measuring
+the rendered page in a browser, not by trusting the compiler — which is how the
+two real bugs below were found.
+
+```
+atelier charter init --name Northwind --brand '#5b5bd6' --density compact
+atelier charter compile charter.json --out tokens.css
+atelier specimen charter.json --out specimen.html
+atelier check charter.json src/**/*.css
+```
+
+### What M1 got wrong first
+
+- **The ink token was not scheme-aware.** `--at-*-text-on-solid` resolved to
+  `var(--at-neutral-12)`, which is near-black in a light scheme and *near-white*
+  in a dark one. The compiler verified against an abstract near-black and
+  reported 5.3:1 for a button the browser rendered at 2.2:1. Ink is now the
+  neutral step each scheme actually has (`12` light, `1` dark), and verification
+  uses the colour it emits.
+- **Solving to exactly the target left no room for rounding.** A border solved
+  to 3.00:1 rendered at 2.99:1 after 8-bit quantisation. The solver now targets
+  1% above the constraint.
+- **One defect was reported twice.** `unit-policy` duplicated every
+  `token-escape`; it is folded in. Dead rules and duplicate findings both make
+  the list unreadable.
+
+Both colour bugs passed every unit test. Only measuring the rendered page found
+them — the same lesson M0 taught about cross-framework rendering, in a new
+place. The three rules a rendered check must follow are in
+[06](06-critique-and-quality.md).
 
 ## M2 — One component, end to end, headless (2 weeks)
 

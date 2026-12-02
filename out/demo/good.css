@@ -1,0 +1,10 @@
+.button {
+  --at-button-bg: var(--at-brand-solid);
+  --at-button-fg: var(--at-brand-text-on-solid);
+  background: var(--at-button-bg);
+  color: var(--at-button-fg);
+  border: 1px solid transparent;
+  border-radius: var(--at-radius-control);
+  padding: var(--at-pad-control-y) var(--at-pad-control-x);
+  transition: background var(--at-duration-fast) var(--at-ease-standard);
+}

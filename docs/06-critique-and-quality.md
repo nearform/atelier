@@ -56,7 +56,6 @@ finding with a severity and, where possible, a fix.
 | `token-tier` | Component CSS references a tier-1 primitive token directly | P0 |
 | `token-chain` | A tier-3 token resolves to nothing, or to a missing tier-2 token | P0 |
 | `scale-conformance` | A value is off the charter's type, space or radius scale | P1 |
-| `unit-policy` | A unit outside `constraints.allowedUnits` is used | P1 |
 | `typecheck` | `tsc --noEmit` fails on the generated component | P0 |
 | `no-atelier-import` | Output imports an `@atelier/*` package | P0 |
 | `adapter-parity` | The same primitive produces different ARIA or keyboard behaviour across enabled adapters | P0 |
@@ -91,6 +90,30 @@ planned.
 Contrast is computed against the actual rendered background, not the token the
 CSS names. Grey text that *should* sit on white but sits on a tinted surface is
 the single most common real contrast failure, and only measurement catches it.
+
+### Three things a rendered contrast check must get right
+
+All three were learned the hard way in M1, measuring the specimen page in a
+real browser against a compiler that claimed everything passed.
+
+1. **Resolve colours through a canvas, not by parsing the string.**
+   `getComputedStyle` returns the colour in its *authored* space — `oklch(…)`
+   or `oklab(…)`, not `rgb(…)`. A regex that assumes three 0–255 numbers reads
+   `oklch(0.1775 0.0002 278.28)` as a near-black RGB triple and reports 1:1 for
+   everything. Paint the colour into a 1×1 canvas and read the pixel back.
+
+2. **Disable transitions and animations before measuring.** A declaration with
+   a `transition` returns the *animating* value mid-flight. Worse, a browser
+   pane that is hidden or throttled does not advance the transition at all, so
+   "wait 500ms and measure" is not reliable — the value never settles. Inject
+   `* { transition: none !important; animation: none !important }` first. This
+   is what produced a button measuring 4.18:1 that was really 4.92:1.
+
+3. **Leave headroom for 8-bit quantisation.** The compiler solves in continuous
+   OKLCH and can land on exactly 3.00:1; the emitted colour is then rounded to
+   8-bit sRGB and renders at 2.99:1 — a failing border that every unit test
+   passes. The solver now targets 1% above the constraint. Verify the
+   *rendered* value, not the computed one.
 
 ### The P0 gate
 

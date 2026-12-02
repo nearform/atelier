@@ -38,14 +38,14 @@ Tier 1 runs first. Judging a variant that will be dropped is pure waste.
 ## Tier 1 — deterministic
 
 Source checks: `token-escape`, `token-tier`, `token-chain`, `scale-conformance`,
-`unit-policy`, `typecheck`, `no-atelier-import`.
+`typecheck`, `no-atelier-import`. Implemented in `packages/critic`.
 
 Rendered checks: `contrast`, `aria-conformance`, `target-size`, `focus-visible`,
 `focus-order`, `reduced-motion`, `content-visible`, `overflow`, `rtl`.
 
 The full table with severities is in `docs/06-critique-and-quality.md`.
 
-Three rules for writing one:
+Four rules for writing one:
 
 - **Measure the rendered result, not the source.** Contrast is computed against
   the real computed background. Grey text that *should* sit on white but sits on
@@ -55,6 +55,26 @@ Three rules for writing one:
   passing and a failing fixture. The failing one is the test that matters.
 - **Emit a fix, not a complaint.** A finding names the rule, the location, the
   observed value, and the concrete change.
+- **One finding per defect, not one per rule.** `unit-policy` was a separate
+  check until it turned nine real defects into fourteen lines by duplicating
+  every `token-escape`. It is folded in. If two rules can fire on one
+  declaration, decide which one owns it.
+
+### Measuring a rendered colour — three traps
+
+All three cost real time in M1, with a compiler that claimed everything passed.
+
+1. **Resolve through a canvas.** `getComputedStyle` returns the *authored*
+   colour space — `oklch(…)`, `oklab(…)` — not `rgb(…)`. Parsing the string as
+   three 0–255 numbers reports 1:1 for every pair. Paint into a 1×1 canvas and
+   read the pixel.
+2. **Kill transitions first.** `* { transition: none !important; animation:
+   none !important }`. A transitioning property returns its mid-flight value,
+   and a hidden or throttled browser pane never advances it — so waiting does
+   not help. This made a 4.92:1 button measure 4.18:1.
+3. **Leave headroom for 8-bit rounding.** A value solved to exactly 3.00:1
+   renders at 2.99:1 once quantised. The charter compiler targets 1% above the
+   constraint; a check must assert on the rendered value regardless.
 
 ### The P0 gate
 
