@@ -652,9 +652,11 @@ not before — but the honest claim is four adapters plus React, not five.
 
 ## Open questions
 
-1. ~~Do the non-React adapters exist in a usable form?~~ **Answered by M0: yes.**
-   All six are on npm and Web Components was verified by running it. Vue,
-   Svelte, Solid and Angular still need their probes.
+1. ~~Do the non-React adapters exist in a usable form?~~ **Closed by M5.**
+   React, Vue, Svelte, Solid and Web Components render the same primitive with
+   an identical accessibility tree and pass the same behavioural contracts.
+   Angular alone is unprobed, and the roadmap says what probing it would cost.
+   [ADR-0022](adr/0022-parity-is-the-accessibility-tree.md)
 2. ~~How distinct can three charter proposals actually be?~~ **Answered by M4:
    distinct enough, if what varies is declared and measured.** Seeded
    archetypes moving five families at once, with the distinctness checked
