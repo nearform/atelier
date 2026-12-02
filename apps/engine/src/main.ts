@@ -36,6 +36,10 @@ const previews = await servePreview({
   root: artefactRoot,
   port: previewPort,
   frameAncestors: [studioOrigin],
+  // Specimens only. They are one self-contained document by design — the
+  // right shape for `atelier specimen --out specimen.html` — so they need
+  // inline style and script. A component preview must never match this.
+  inlineAllowedFor: (path) => path.startsWith('/looks/'),
 })
 
 console.log(`engine   ${api.origin}`)

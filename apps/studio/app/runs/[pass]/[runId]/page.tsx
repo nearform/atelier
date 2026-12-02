@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { DecisionView } from '@/components/DecisionView'
-import { readRun } from '@/lib/engine'
+import { readRun, type Pass } from '@/lib/engine'
 
 /**
  * A run, rendered from whatever its snapshot currently says.
@@ -8,12 +8,24 @@ import { readRun } from '@/lib/engine'
  * There is no client-side run state to lose, which is why refreshing this page
  * costs nothing and why a link to it still works tomorrow (ADR-0005).
  */
-export default async function RunPage({ params }: { params: Promise<{ runId: string }> }) {
-  const { runId } = await params
+export default async function RunPage({
+  params,
+}: {
+  params: Promise<{ pass: string; runId: string }>
+}) {
+  const { pass, runId } = await params
+  if (pass !== 'component' && pass !== 'system') {
+    return (
+      <>
+        <h1>No such pass</h1>
+        <Link href="/">Start again</Link>
+      </>
+    )
+  }
 
   let run
   try {
-    run = await readRun(runId)
+    run = await readRun(pass as Pass, runId)
   } catch (error) {
     return (
       <>
@@ -24,16 +36,24 @@ export default async function RunPage({ params }: { params: Promise<{ runId: str
     )
   }
 
-  if (run.decision) return <DecisionView runId={runId} decision={run.decision} />
+  if (run.decision) {
+    return <DecisionView pass={pass as Pass} runId={runId} decision={run.decision} />
+  }
 
   if (run.status === 'success' && run.result) {
+    const result = run.result
     return (
       <>
-        <h1>{run.result.ok ? 'Written' : 'Nothing written'}</h1>
-        <p className="muted">{run.result.outcome}</p>
-        {run.result.files.length > 0 ? (
+        <h1>{result.ok ? 'Done' : 'Nothing written'}</h1>
+        <p className="muted">{result.outcome}</p>
+        {result.charterPath ? (
+          <p className="small">
+            <code>{result.charterPath}</code>
+          </p>
+        ) : null}
+        {result.files && result.files.length > 0 ? (
           <ul className="findings small">
-            {run.result.files.map((file) => (
+            {result.files.map((file) => (
               <li key={file}>
                 <code>{file}</code>
               </li>
@@ -41,7 +61,7 @@ export default async function RunPage({ params }: { params: Promise<{ runId: str
           </ul>
         ) : null}
         <p>
-          <Link href="/">Design another component</Link>
+          <Link href="/">Back to the start</Link>
         </p>
       </>
     )
@@ -50,9 +70,7 @@ export default async function RunPage({ params }: { params: Promise<{ runId: str
   return (
     <>
       <h1>Working</h1>
-      <p className="muted">
-        The run is {run.status}. Three directions are being generated and checked.
-      </p>
+      <p className="muted">The run is {run.status}.</p>
       <p className="small muted">
         Nothing is held in this page, so refreshing is safe — and so is closing it.
       </p>

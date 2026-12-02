@@ -14,7 +14,7 @@ import {
   charterFromBrief, compile, emitContrastReport, emitCss, emitSpecimen, parseCharter,
 } from '@atelier/charter'
 import { checkCssTokens, contextFromCompiled, formatFinding } from '@atelier/critic'
-import { runComponent, runFanOut } from '@atelier/pipeline'
+import { lockCharter, runComponent, runFanOut, runSystemPass } from '@atelier/pipeline'
 
 const USAGE = `atelier — design system tooling
 
@@ -30,6 +30,9 @@ const USAGE = `atelier — design system tooling
 
   atelier directions      <charter.json> "<brief>" [--skip-rendered]
                           three takes on one component, each through the full gate
+
+  atelier looks           --name <name> [--brand #hex] [--out dir] [--lock charter.json]
+                          three looks for the whole system, with a specimen each
 `
 
 function write(path: string, contents: string): void {
@@ -244,6 +247,71 @@ async function directions(argv: string[]): Promise<void> {
   process.exit(0)
 }
 
+/**
+ * The system pass, in a terminal.
+ *
+ * Writes a specimen per look and prints where they are, because the point of
+ * a specimen is that it is looked at. A charter shown as JSON cannot be
+ * judged, and neither can a list of three names.
+ */
+function looks(argv: string[]): void {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      name: { type: 'string' },
+      brand: { type: 'string' },
+      out: { type: 'string', default: 'out/looks' },
+      lock: { type: 'string' },
+    },
+  })
+  if (!values.name) {
+    console.error('usage: atelier looks --name <name> [--brand #hex] [--lock charter.json]')
+    process.exit(2)
+  }
+
+  const result = runSystemPass({
+    brief: { name: values.name, brand: values.brand },
+    artefactRoot: resolve(values.out!),
+    specimens: { origin: 'file://', root: resolve(values.out!) },
+    log: (line) => console.log(line),
+  })
+
+  if (!result.ok) {
+    console.error(`\n✗ ${result.reason ?? 'No look could be built.'}`)
+    process.exit(1)
+  }
+
+  console.log()
+  for (const look of result.looks) {
+    const mark = look.id === result.recommendation?.directionId ? '→' : ' '
+    console.log(`${mark} ${look.id.padEnd(12)} ${look.rationale}`)
+    if (look.specimenPath) console.log(`  ${''.padEnd(12)} ${look.specimenPath}`)
+  }
+  for (const dropped of result.dropped) {
+    console.log(`✗ ${dropped.id.padEnd(12)} ${dropped.reason}`)
+  }
+
+  console.log(`\nThey differ in ${result.distinctness.families.join(', ') || 'nothing'}.`)
+  if (result.distinctness.note) console.log(result.distinctness.note)
+  if (result.recommendation) console.log(`\n${result.recommendation.reason}`)
+
+  if (values.lock) {
+    const chosen =
+      result.looks.find((l) => l.id === values.lock) ??
+      result.looks.find((l) => l.id === result.recommendation?.directionId)
+    if (!chosen) {
+      console.error(`\n✗ "${values.lock}" is not one of the looks.`)
+      process.exit(1)
+    }
+    const path = lockCharter(chosen.charter, 'charter.json')
+    console.log(`\n✓ Locked the ${chosen.id} look as ${path}`)
+  } else {
+    console.log('\nLock one with: atelier looks --name ' + JSON.stringify(values.name) +
+      ' --lock <id>')
+  }
+  process.exit(0)
+}
+
 const [command, sub, ...rest] = process.argv.slice(2)
 
 switch (command) {
@@ -263,6 +331,9 @@ switch (command) {
     break
   case 'directions':
     await directions(sub ? [sub, ...rest] : [])
+    break
+  case 'looks':
+    looks(sub ? [sub, ...rest] : [])
     break
   default:
     console.log(USAGE)

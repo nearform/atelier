@@ -116,12 +116,51 @@ export const RefineStalledResumeSchema = z.object({
   directionId: z.string().optional(),
 })
 
+/**
+ * The system pass's decision: which of three looks the whole system takes.
+ *
+ * One level up from `choose-direction`, and a much bigger commitment — every
+ * component generated afterwards is an expression of it. So the payload says
+ * which *families* of decision the looks actually differ in, and the studio
+ * shows that: three looks that differ only in corner radius are a choice about
+ * corner radius presented as a choice about a design system.
+ */
+export const LookCardSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  /** What this look is *for*. Not what it looks like — the specimen shows that. */
+  rationale: z.string(),
+  /** A rendered specimen on the sandbox origin. Absent when none was built. */
+  specimenUrl: z.string().optional(),
+})
+
+export const ChooseLookSuspendSchema = z.object({
+  kind: z.literal('choose-look'),
+  system: z.string(),
+  looks: z.array(LookCardSchema),
+  dropped: z.array(DroppedDirectionSchema).default([]),
+  /** 'type', 'shape', 'space', 'colour', 'motion' — whichever actually move. */
+  families: z.array(z.string()).default([]),
+  note: z.string().optional(),
+  recommendation: RecommendationSchema,
+})
+
+export const ChooseLookResumeSchema = z.object({
+  action: z.enum(['accept', 'regenerate']),
+  lookId: z.string().optional(),
+  notes: z.string().optional(),
+})
+
 export const DecisionSchema = z.discriminatedUnion('kind', [
+  ChooseLookSuspendSchema,
   ChooseDirectionSuspendSchema,
   RefineStalledSuspendSchema,
 ])
 
 export type Decision = z.infer<typeof DecisionSchema>
+export type ChooseLookSuspend = z.infer<typeof ChooseLookSuspendSchema>
+export type ChooseLookResume = z.infer<typeof ChooseLookResumeSchema>
+export type LookCard = z.infer<typeof LookCardSchema>
 export type ChooseDirectionSuspend = z.infer<typeof ChooseDirectionSuspendSchema>
 export type ChooseDirectionResume = z.infer<typeof ChooseDirectionResumeSchema>
 export type RefineStalledSuspend = z.infer<typeof RefineStalledSuspendSchema>

@@ -2,60 +2,111 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import type { Pass } from '@/lib/engine'
 
-const DEFAULTS = {
-  charterPath: 'out/charter.json',
-  brief: 'Button: primary, secondary, ghost',
-  outDir: 'out/system',
-  packageName: '@acme/ui',
-  artefactRoot: 'out/runs',
-}
+const PREVIEW_ORIGIN = process.env.NEXT_PUBLIC_PREVIEW_ORIGIN ?? 'http://127.0.0.1:4312'
 
-export function StartForm() {
+function useStart(pass: Pass) {
   const router = useRouter()
-  const [fields, setFields] = useState(DEFAULTS)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
 
-  const set = (key: keyof typeof DEFAULTS) => (event: { target: { value: string } }) =>
-    setFields((previous) => ({ ...previous, [key]: event.target.value }))
-
-  const start = async () => {
+  const start = async (input: Record<string, unknown>) => {
     setBusy(true)
     setFailed(null)
     try {
-      const response = await fetch('/api/runs', {
+      const response = await fetch(`/api/runs/${pass}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          ...fields,
-          previewOrigin: process.env.NEXT_PUBLIC_PREVIEW_ORIGIN ?? 'http://127.0.0.1:4312',
+          ...input,
+          previewOrigin: PREVIEW_ORIGIN,
           studioOrigin: window.location.origin,
         }),
       })
       const run = (await response.json()) as { runId?: string; error?: string }
       if (!response.ok || !run.runId) throw new Error(run.error ?? 'The engine refused that.')
-      router.push(`/runs/${run.runId}`)
+      router.push(`/runs/${pass}/${run.runId}`)
     } catch (error) {
       setFailed((error as Error).message)
       setBusy(false)
     }
   }
 
+  return { start, busy, failed }
+}
+
+/**
+ * The system pass.
+ *
+ * Deliberately the first thing on the page: a component generated before
+ * there is a charter is a component generated against somebody's defaults.
+ */
+export function StartSystem() {
+  const { start, busy, failed } = useStart('system')
+  const [name, setName] = useState('Northwind')
+  const [brand, setBrand] = useState('#5b5bd6')
+
+  return (
+    <>
+      <label htmlFor="name">System name</label>
+      <input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+
+      <label htmlFor="brand">Brand colour</label>
+      <input id="brand" value={brand} onChange={(e) => setBrand(e.target.value)} />
+
+      <div className="actions" style={{ marginTop: 16 }}>
+        <button
+          data-primary="true"
+          disabled={busy}
+          onClick={() =>
+            void start({
+              name,
+              brand,
+              artefactRoot: 'out/runs',
+              charterOut: 'out/charter.json',
+            })
+          }
+        >
+          {busy ? 'Compiling three looks…' : 'Propose three looks'}
+        </button>
+      </div>
+      {failed ? <p style={{ color: 'var(--warn)' }}>{failed}</p> : null}
+    </>
+  )
+}
+
+export function StartComponent() {
+  const { start, busy, failed } = useStart('component')
+  const [brief, setBrief] = useState('Button: primary, secondary, ghost')
+  const [charterPath, setCharterPath] = useState('out/charter.json')
+
   return (
     <>
       <label htmlFor="brief">Brief</label>
-      <input id="brief" value={fields.brief} onChange={set('brief')} />
+      <input id="brief" value={brief} onChange={(e) => setBrief(e.target.value)} />
 
       <label htmlFor="charter">Charter</label>
-      <input id="charter" value={fields.charterPath} onChange={set('charterPath')} />
-
-      <label htmlFor="out">Output package</label>
-      <input id="out" value={fields.outDir} onChange={set('outDir')} />
+      <input
+        id="charter"
+        value={charterPath}
+        onChange={(e) => setCharterPath(e.target.value)}
+      />
 
       <div className="actions" style={{ marginTop: 16 }}>
-        <button data-primary="true" disabled={busy} onClick={() => void start()}>
-          {busy ? 'Generating and checking…' : 'Start a pass'}
+        <button
+          disabled={busy}
+          onClick={() =>
+            void start({
+              brief,
+              charterPath,
+              outDir: 'out/system',
+              packageName: '@acme/ui',
+              artefactRoot: 'out/runs',
+            })
+          }
+        >
+          {busy ? 'Generating and checking…' : 'Design a component'}
         </button>
       </div>
       {failed ? <p style={{ color: 'var(--warn)' }}>{failed}</p> : null}

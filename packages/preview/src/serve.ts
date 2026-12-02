@@ -30,6 +30,16 @@ export type ServeOptions = {
   /** 0 asks the OS for a free port, which is what tests want. */
   port?: number
   frameAncestors?: string[]
+  /**
+   * Which served paths may use inline style and script.
+   *
+   * Specimens need it — they are one self-contained document by design, and
+   * that design is right for `atelier specimen --out specimen.html`, which
+   * produces a file someone opens or emails. Component previews must never
+   * match this, so the default matches nothing and the engine opts specimen
+   * directories in explicitly.
+   */
+  inlineAllowedFor?: (servedPath: string) => boolean
 }
 
 export type PreviewServer = {
@@ -75,7 +85,10 @@ export function resolveWithin(root: string, urlPath: string): string | null {
 
 export async function servePreview(opts: ServeOptions): Promise<PreviewServer> {
   const root = resolve(opts.root)
-  const csp = contentSecurityPolicy(opts.frameAncestors ?? ["'self'", 'http://localhost:3000'])
+  const ancestors = opts.frameAncestors ?? ["'self'", 'http://localhost:3000']
+  const strict = contentSecurityPolicy(ancestors)
+  const relaxed = contentSecurityPolicy(ancestors, { allowInline: true })
+  const inlineAllowed = opts.inlineAllowedFor ?? (() => false)
 
   const server = createServer((req, res) => {
     const deny = (code: number, message: string) => {
@@ -104,9 +117,12 @@ export async function servePreview(opts: ServeOptions): Promise<PreviewServer> {
 
     res.writeHead(200, {
       'content-type': type,
+      // Decided per path, and the strict one is the default. A component
+      // preview that silently picked up the specimen policy would be the
+      // whole sandbox quietly switched off.
       // The document carries the CSP in a meta tag too; a header is the one a
       // proxy cannot strip by rewriting the HTML.
-      'content-security-policy': csp,
+      'content-security-policy': inlineAllowed(path) ? relaxed : strict,
       'x-content-type-options': 'nosniff',
       'cache-control': 'no-store',
       // Generated code is not something anyone else should be embedding.

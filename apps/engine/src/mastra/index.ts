@@ -16,6 +16,7 @@ import { dirname } from 'node:path'
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
 import { componentPass } from './workflows/component-pass.js'
+import { systemPass } from './workflows/system-pass.js'
 
 export function createEngine(url: string = process.env.ATELIER_DB_URL ?? 'file:./.atelier/atelier.db') {
   // LibSQL will not create the directory for you, and the failure it reports
@@ -25,11 +26,11 @@ export function createEngine(url: string = process.env.ATELIER_DB_URL ?? 'file:.
   }
 
   return new Mastra({
-    workflows: { componentPass },
+    workflows: { componentPass, systemPass },
     storage: new LibSQLStore({ id: 'atelier', url }),
   })
 }
 
 export const mastra = createEngine()
 
-export { componentPass }
+export { componentPass, systemPass }

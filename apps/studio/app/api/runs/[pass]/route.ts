@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { startRun } from '@/lib/engine'
+import { startRun, type Pass } from '@/lib/engine'
 
 /**
  * Start a pass.
@@ -10,11 +10,14 @@ import { startRun } from '@/lib/engine'
  * for should be decided here, on the server, rather than by whatever the
  * browser happened to send.
  */
-export async function POST(request: Request) {
+export async function POST(request: Request, { params }: { params: Promise<{ pass: string }> }) {
+  const { pass } = await params
+  if (pass !== 'component' && pass !== 'system') {
+    return NextResponse.json({ error: 'No such pass.' }, { status: 404 })
+  }
   try {
     const body = (await request.json()) as Record<string, unknown>
-    const run = await startRun(body)
-    return NextResponse.json(run)
+    return NextResponse.json(await startRun(pass as Pass, body))
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 502 })
   }

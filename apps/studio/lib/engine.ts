@@ -14,11 +14,15 @@ export type RunView = {
   awaiting?: string
   result?: {
     ok: boolean
+    outcome: string
+    /** The component pass. */
     component?: string
     direction?: string
-    rounds: number
-    files: string[]
-    outcome: string
+    rounds?: number
+    files?: string[]
+    /** The system pass. */
+    look?: string
+    charterPath?: string
   }
   error?: string
 }
@@ -51,17 +55,22 @@ async function call(path: string, init?: RequestInit): Promise<RunView> {
   return parse(body)
 }
 
-export const startRun = (input: Record<string, unknown>): Promise<RunView> =>
-  call('/runs', { method: 'POST', body: JSON.stringify(input) })
+/** Which pass. In the path, so reading a run never has to guess. */
+export type Pass = 'component' | 'system'
 
-export const readRun = (runId: string): Promise<RunView> => call(`/runs/${runId}`)
+export const startRun = (pass: Pass, input: Record<string, unknown>): Promise<RunView> =>
+  call(`/runs/${pass}`, { method: 'POST', body: JSON.stringify(input) })
+
+export const readRun = (pass: Pass, runId: string): Promise<RunView> =>
+  call(`/runs/${pass}/${runId}`)
 
 export const resumeRun = (
+  pass: Pass,
   runId: string,
   step: string,
   resumeData: Record<string, unknown>,
 ): Promise<RunView> =>
-  call(`/runs/${runId}/resume`, {
+  call(`/runs/${pass}/${runId}/resume`, {
     method: 'POST',
     body: JSON.stringify({ step, resumeData }),
   })

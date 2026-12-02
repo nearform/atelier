@@ -44,7 +44,7 @@ const passInput = () => {
 
 describe('the engine API', () => {
   test('starts a run and answers with a decision the studio can parse', async () => {
-    const response = await post('/runs', passInput())
+    const response = await post('/runs/component', passInput())
     expect(response.status).toBe(200)
     // One origin, not `*`.
     expect(response.headers.get('access-control-allow-origin')).toBe('http://localhost:3000')
@@ -56,10 +56,10 @@ describe('the engine API', () => {
   }, 180_000)
 
   test('reads a suspended run back from storage, decision and all', async () => {
-    const started = (await (await post('/runs', passInput())).json()) as { runId: string }
+    const started = (await (await post('/runs/component', passInput())).json()) as { runId: string }
 
     // Nothing in memory is consulted: this is the snapshot.
-    const read = (await (await fetch(`${server.origin}/runs/${started.runId}`)).json()) as {
+    const read = (await (await fetch(`${server.origin}/runs/component/${started.runId}`)).json()) as {
       status: string
       decision: unknown
       awaiting: string
@@ -73,9 +73,9 @@ describe('the engine API', () => {
   }, 180_000)
 
   test('resumes, and reports what was written', async () => {
-    const started = (await (await post('/runs', passInput())).json()) as { runId: string }
+    const started = (await (await post('/runs/component', passInput())).json()) as { runId: string }
     const resumed = (await (
-      await post(`/runs/${started.runId}/resume`, {
+      await post(`/runs/component/${started.runId}/resume`, {
         step: 'choose-direction',
         resumeData: { action: 'accept', directionId: 'expressive' },
       })
@@ -87,14 +87,14 @@ describe('the engine API', () => {
   }, 180_000)
 
   test('refuses a payload that is not a pass input', async () => {
-    const response = await post('/runs', { brief: 'Button' })
+    const response = await post('/runs/component', { brief: 'Button' })
     expect(response.status).toBe(400)
   })
 
   test('refuses a resume aimed at a step that does not suspend', async () => {
     // The studio cannot invent a decision point.
-    const started = (await (await post('/runs', passInput())).json()) as { runId: string }
-    const response = await post(`/runs/${started.runId}/resume`, {
+    const started = (await (await post('/runs/component', passInput())).json()) as { runId: string }
+    const response = await post(`/runs/component/${started.runId}/resume`, {
       step: 'write',
       resumeData: { action: 'accept' },
     })
@@ -102,6 +102,35 @@ describe('the engine API', () => {
   }, 180_000)
 
   test('404s an unknown run rather than inventing one', async () => {
-    expect((await fetch(`${server.origin}/runs/not-a-run`)).status).toBe(404)
+    expect((await fetch(`${server.origin}/runs/component/not-a-run`)).status).toBe(404)
   })
+
+  test('404s a pass it does not have, before parsing anything', async () => {
+    expect((await post('/runs/telepathy', {})).status).toBe(404)
+  })
+
+  test('drives the system pass over the same three endpoints', async () => {
+    const started = (await (
+      await post('/runs/system', {
+        name: 'Northwind',
+        brand: '#5b5bd6',
+        artefactRoot: join(dir, 'sys', 'artefacts'),
+        charterOut: join(dir, 'sys', 'charter.json'),
+      })
+    ).json()) as { runId: string; status: string; awaiting: string }
+
+    expect(started.status).toBe('suspended')
+    // The step is the decision's kind here too, so the studio needs no map.
+    expect(started.awaiting).toBe('choose-look')
+
+    const locked = (await (
+      await post(`/runs/system/${started.runId}/resume`, {
+        step: 'choose-look',
+        resumeData: { action: 'accept', lookId: 'canvas' },
+      })
+    ).json()) as { status: string; result: { ok: boolean; look: string } }
+
+    expect(locked.status).toBe('success')
+    expect(locked.result.look).toBe('canvas')
+  }, 180_000)
 })

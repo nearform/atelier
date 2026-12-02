@@ -17,11 +17,33 @@ export type DocumentOptions = {
   frameAncestors: string[]
 }
 
-export function contentSecurityPolicy(frameAncestors: string[]): string {
+export type PolicyOptions = {
+  /**
+   * Allow inline `<style>`, `<script>` and `style=` attributes.
+   *
+   * **Only for a specimen**, which is a document this repo's own compiler
+   * produced from a verified charter — no generated component code is in it,
+   * and the only user-controlled text is escaped on the way in. A component
+   * preview never gets this, because a component preview is the thing the
+   * sandbox exists for.
+   *
+   * What stays shut either way is the part that matters: `connect-src 'none'`
+   * and `form-action 'none'`. Even if something did execute here, it is on an
+   * origin with no network, no storage worth having, and no access to the
+   * studio.
+   */
+  allowInline?: boolean
+}
+
+export function contentSecurityPolicy(
+  frameAncestors: string[],
+  options: PolicyOptions = {},
+): string {
+  const inline = options.allowInline ? " 'unsafe-inline'" : ''
   return [
     "default-src 'none'",
-    "script-src 'self'",
-    "style-src 'self'",
+    `script-src 'self'${inline}`,
+    `style-src 'self'${inline}`,
     // Inline SVG data URIs are how component glyphs travel. No remote images.
     'img-src data:',
     "font-src 'self'",

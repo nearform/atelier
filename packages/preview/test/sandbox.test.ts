@@ -46,6 +46,31 @@ describe('the policy', () => {
     expect(csp).not.toContain('unsafe-inline')
   })
 
+  test('the inline relaxation never reaches a component preview', async () => {
+    // A specimen is one self-contained document by design and needs inline
+    // style and script. A component preview is the thing the sandbox exists
+    // for, and must keep the strict policy even while a specimen directory is
+    // opted in beside it.
+    const out = await buildFixture('simple')
+    const server = await servePreview({
+      root: out,
+      inlineAllowedFor: (path) => path.startsWith('/looks/'),
+    })
+
+    try {
+      const component = await fetch(`${server.origin}/index.html`)
+      const policy = component.headers.get('content-security-policy') ?? ''
+      expect(policy).not.toContain('unsafe-inline')
+      expect(policy).toContain("script-src 'self'")
+      // And the directive that matters is shut in both policies.
+      expect(contentSecurityPolicy(["'self'"], { allowInline: true })).toContain(
+        "connect-src 'none'",
+      )
+    } finally {
+      await server.close()
+    }
+  }, 120_000)
+
   test('names who may frame it, rather than leaving it open', () => {
     expect(contentSecurityPolicy(['http://localhost:3000'])).toContain(
       'frame-ancestors http://localhost:3000',

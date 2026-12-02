@@ -20,10 +20,25 @@ import { createServer, type Server } from 'node:http'
 import type { Mastra } from '@mastra/core'
 import { decisionFromSuspendPayload, type Decision } from '@atelier/contracts'
 import { PassInputSchema } from './mastra/workflows/state.js'
+import { SystemInputSchema } from './mastra/workflows/system-pass.js'
 import { z } from 'zod'
 
+/**
+ * The two passes, by the name they are addressed with.
+ *
+ * In the path rather than in the body, so reading a run never has to guess
+ * which workflow it belongs to — and so an unknown name is a 404 before any
+ * input is parsed, rather than a confusing validation error.
+ */
+const WORKFLOWS = {
+  component: { id: 'componentPass' as const, input: PassInputSchema },
+  system: { id: 'systemPass' as const, input: SystemInputSchema },
+}
+type WorkflowName = keyof typeof WORKFLOWS
+
 const ResumeSchema = z.object({
-  step: z.enum(['choose-direction', 'refine-stalled']),
+  /** Always a decision's `kind`; the step that raises one shares its name. */
+  step: z.enum(['choose-look', 'choose-direction', 'refine-stalled']),
   resumeData: z.record(z.string(), z.unknown()),
 })
 
@@ -94,7 +109,13 @@ export type EngineServer = {
 
 export async function startEngineServer(opts: EngineServerOptions): Promise<EngineServer> {
   const studioOrigin = opts.studioOrigin ?? 'http://localhost:3000'
-  const workflow = opts.mastra.getWorkflow('componentPass')
+  const workflowFor = (name: string) =>
+    name in WORKFLOWS
+      ? {
+          ...WORKFLOWS[name as WorkflowName],
+          workflow: opts.mastra.getWorkflow(WORKFLOWS[name as WorkflowName].id),
+        }
+      : null
 
   const server = createServer((req, res) => {
     const send = (code: number, body: unknown) => {
@@ -125,21 +146,28 @@ export async function startEngineServer(opts: EngineServerOptions): Promise<Engi
     void (async () => {
       try {
         // --- start -----------------------------------------------------
-        if (req.method === 'POST' && path === '/runs') {
-          const parsed = PassInputSchema.safeParse(await body())
+        const started = /^\/runs\/([a-z]+)$/.exec(path)
+        if (req.method === 'POST' && started) {
+          const target = workflowFor(started[1]!)
+          if (!target) return send(404, { error: 'No such pass.' })
+
+          const parsed = target.input.safeParse(await body())
           if (!parsed.success) {
             return send(400, { error: 'Not a valid pass input.', issues: parsed.error.issues })
           }
-          const run = await workflow.createRun()
-          const result = (await run.start({ inputData: parsed.data })) as AnyResult
+          const run = await target.workflow.createRun()
+          const result = (await run.start({ inputData: parsed.data as never })) as AnyResult
           return send(200, view(run.runId, result))
         }
 
         // --- read ------------------------------------------------------
-        const read = /^\/runs\/([\w-]+)$/.exec(path)
+        const read = /^\/runs\/([a-z]+)\/([\w-]+)$/.exec(path)
         if (req.method === 'GET' && read) {
-          const runId = read[1]!
-          const stored = (await workflow.getWorkflowRunById(runId)) as
+          const target = workflowFor(read[1]!)
+          if (!target) return send(404, { error: 'No such pass.' })
+
+          const runId = read[2]!
+          const stored = (await target.workflow.getWorkflowRunById(runId)) as
             | (AnyResult & { steps?: Record<string, { suspendPayload?: unknown }> })
             | null
           if (!stored) return send(404, { error: 'No such run.' })
@@ -150,16 +178,19 @@ export async function startEngineServer(opts: EngineServerOptions): Promise<Engi
         }
 
         // --- resume ----------------------------------------------------
-        const resume = /^\/runs\/([\w-]+)\/resume$/.exec(path)
+        const resume = /^\/runs\/([a-z]+)\/([\w-]+)\/resume$/.exec(path)
         if (req.method === 'POST' && resume) {
-          const runId = resume[1]!
+          const target = workflowFor(resume[1]!)
+          if (!target) return send(404, { error: 'No such pass.' })
+
+          const runId = resume[2]!
           const parsed = ResumeSchema.safeParse(await body())
           if (!parsed.success) {
             return send(400, { error: 'Not a valid resume.', issues: parsed.error.issues })
           }
           // The run may have been started by a process that no longer exists.
           // Recovering it by id is the whole point (ADR-0005).
-          const run = await workflow.createRun({ runId })
+          const run = await target.workflow.createRun({ runId })
           const result = (await run.resume({
             step: parsed.data.step,
             resumeData: parsed.data.resumeData as never,
