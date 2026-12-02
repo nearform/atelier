@@ -11,7 +11,7 @@ import { build } from 'esbuild'
 import { chromium, type Page } from 'playwright'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { Finding } from '../finding.js'
 import { MEASURE_SOURCE } from './measure.js'
 
@@ -44,7 +44,19 @@ export type RenderedCheckOptions = {
     targetMinPx: number
   }
   schemes?: Array<'light' | 'dark'>
+  /**
+   * Write a PNG of each story here, named `<story>--<scheme>.png`.
+   *
+   * This is what a tier-2 judge is actually given. The names are derived, not
+   * returned, so adding capture does not change what this function reports —
+   * a check that also had to hand back artefacts would be two jobs.
+   */
+  screenshotDir?: string
 }
+
+/** The filename `screenshotDir` capture uses. Shared so callers need not guess. */
+export const screenshotName = (storyId: string, scheme: string): string =>
+  `${storyId}--${scheme}.png`
 
 type Inspection = {
   text: string
@@ -243,6 +255,18 @@ export async function checkRendered(opts: RenderedCheckOptions): Promise<Finding
         }
 
         const seen = await inspect(page, selector)
+
+        if (opts.screenshotDir) {
+          // Captured with the state still applied — an 'active' story
+          // screenshotted after the mouse comes up is a picture of rest.
+          await page
+            .locator('#mount')
+            .screenshot({
+              path: join(opts.screenshotDir, screenshotName(story.id, scheme)),
+            })
+            .catch(() => undefined)
+        }
+
         if (story.pseudo === 'active') await page.mouse.up()
         if (!seen) continue
 

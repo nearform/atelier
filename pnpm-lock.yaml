@@ -67,11 +67,20 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/contracts:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/critic:
     dependencies:
       '@atelier/charter':
         specifier: workspace:*
         version: link:../charter
+      '@atelier/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       postcss:
         specifier: ^8.5.34
         version: 8.5.34
@@ -116,12 +125,19 @@ importers:
       '@atelier/charter':
         specifier: workspace:*
         version: link:../charter
+      '@atelier/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@atelier/critic':
         specifier: workspace:*
         version: link:../critic
       '@atelier/forge-kit':
         specifier: workspace:*
         version: link:../forge-kit
+    devDependencies:
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1)
 
 packages:
 

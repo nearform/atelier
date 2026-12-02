@@ -10,7 +10,12 @@ export const slider: Recipe = {
     { name: '--at-slider-indicator', value: 'var(--at-brand-solid)' },
     { name: '--at-slider-thumb-bg', value: 'var(--at-surface)' },
     { name: '--at-slider-thumb-border', value: 'var(--at-brand-solid)' },
-    { name: '--at-slider-radius', value: 'var(--at-radius-full)' },
+    {
+      name: '--at-slider-radius',
+      value: 'var(--at-radius-full)',
+      structural: true,
+      note: 'The track and thumb are pills; the shape says “slides”.',
+    },
     { name: '--at-slider-duration', value: 'var(--at-duration-fast)' },
     { name: '--at-slider-ease', value: 'var(--at-ease-standard)' },
     { name: '--at-slider-focus-ring', value: 'var(--at-focus-ring)' },

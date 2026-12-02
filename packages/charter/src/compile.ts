@@ -151,6 +151,15 @@ export function compile(charter: Charter): Compiled {
     '--at-pad-control-y': 'var(--at-space-2)',
     '--at-pad-card': 'var(--at-space-4)',
 
+    // A density axis, not just one padding. Three design directions for the
+    // same component differ most visibly in how much air a control carries,
+    // and a direction that reached into --at-space-N for it would be a tier-1
+    // escape — the same gap the switch and checkbox exposed for sizes.
+    '--at-pad-snug-x': 'var(--at-space-2)',
+    '--at-pad-snug-y': 'var(--at-space-1)',
+    '--at-pad-roomy-x': 'var(--at-space-6)',
+    '--at-pad-roomy-y': 'var(--at-space-3)',
+
     '--at-type-caption': 'var(--at-font-size--1)',
     '--at-type-body': 'var(--at-font-size-0)',
     '--at-type-lead': 'var(--at-font-size-1)',

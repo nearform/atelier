@@ -7,6 +7,7 @@ export * from './checks/no-atelier-import.js'
 export * from './rendered/check.js'
 export * from './rendered/interaction.js'
 export * from './rendered/patterns/index.js'
+export * from './judge/index.js'
 
 /**
  * Build a check context from a compiled charter. The tier sets come from the

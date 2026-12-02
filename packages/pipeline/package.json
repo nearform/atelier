@@ -14,6 +14,10 @@
   "dependencies": {
     "@atelier/charter": "workspace:*",
     "@atelier/critic": "workspace:*",
-    "@atelier/forge-kit": "workspace:*"
+    "@atelier/forge-kit": "workspace:*",
+    "@atelier/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
   }
 }

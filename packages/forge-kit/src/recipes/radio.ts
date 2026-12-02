@@ -19,7 +19,12 @@ export const radio: Recipe = {
     { name: '--at-radio-focus-ring', value: 'var(--at-focus-ring)' },
     { name: '--at-radio-ring-width', value: 'var(--at-focus-ring-width)' },
     { name: '--at-radio-ring-offset', value: 'var(--at-focus-ring-offset)' },
-    { name: '--at-radio-radius', value: 'var(--at-radius-full)' },
+    {
+      name: '--at-radio-radius',
+      value: 'var(--at-radius-full)',
+      structural: true,
+      note: 'A radio is a circle. Square it and it reads as a checkbox.',
+    },
     { name: '--at-radio-control-radius', value: 'var(--at-radius-control)' },
     { name: '--at-radio-pad-x', value: 'var(--at-pad-control-x)' },
     { name: '--at-radio-pad-y', value: 'var(--at-pad-control-y)' },

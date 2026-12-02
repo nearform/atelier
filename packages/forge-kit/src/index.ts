@@ -1,6 +1,7 @@
 export * from './plan.js'
 export * from './catalogue.js'
 export * from './recipes/index.js'
+export * from './directions.js'
 export * from './planner/deterministic.js'
 export * from './emit/files.js'
 export * from './emit/package.js'

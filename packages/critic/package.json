@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@atelier/charter": "workspace:*",
-    "postcss": "^8.5.34"
+    "postcss": "^8.5.34",
+    "@atelier/contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

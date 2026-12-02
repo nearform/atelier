@@ -10,6 +10,7 @@
  */
 import type { Compiled } from '@atelier/charter'
 import { findInCatalogue, type CatalogueEntry } from '../catalogue.js'
+import { DIRECTIONS, applyDirection, type Direction } from '../directions.js'
 import { RECIPES } from '../recipes/index.js'
 import type { ComponentPlan, StyleRule, Variant } from '../plan.js'
 
@@ -100,4 +101,41 @@ export function planComponent({ brief, compiled }: PlanRequest): PlanResult {
       ],
     },
   }
+}
+
+/**
+ * The fan-out: the same brief, planned three ways.
+ *
+ * One `planComponent` call, then a pure transform per direction. Planning
+ * three times would let the three drift apart for reasons unrelated to the
+ * direction — and then "these two look different" would no longer tell you
+ * anything about the choice you are being asked to make.
+ */
+export type FanOutResult =
+  | { ok: true; candidates: Array<{ direction: Direction; plan: ComponentPlan }> }
+  | { ok: false; reason: string }
+
+export function planDirections(
+  { brief, compiled }: PlanRequest,
+  directions: Direction[] = DIRECTIONS,
+): FanOutResult {
+  const base = planComponent({ brief, compiled })
+  if (!base.ok) return base
+  return {
+    ok: true,
+    candidates: directions.map((direction) => ({
+      direction,
+      plan: applyDirection(base.plan, direction),
+    })),
+  }
+}
+
+/** One direction, re-planned — what a refinement round produces. */
+export function planDirection(
+  { brief, compiled }: PlanRequest,
+  direction: Direction,
+): PlanResult {
+  const base = planComponent({ brief, compiled })
+  if (!base.ok) return base
+  return { ok: true, plan: applyDirection(base.plan, direction) }
 }

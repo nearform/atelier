@@ -17,6 +17,17 @@ export type Tier3Token = {
   /** A tier-2 reference. Never a literal: the critic enforces it. */
   value: string
   note?: string
+  /**
+   * This value is structural, not stylistic — a design direction must not
+   * rewrite it.
+   *
+   * A switch track and a radio are a pill and a circle *by definition*: their
+   * radius carries the affordance, not a shape preference. A direction that
+   * squared them off would not be a quieter switch, it would be a broken one.
+   * A button's radius is the opposite: it is exactly the kind of decision a
+   * direction exists to make.
+   */
+  structural?: boolean
 }
 
 export type StyleRule = {
@@ -130,6 +141,13 @@ export type ComponentPlan = {
 
   /** The WAI-ARIA pattern the component claims. Checked, not decorative. */
   ariaPattern: string
+
+  /**
+   * The design direction this plan is an expression of, if it came from a
+   * fan-out. Carried through to `meta.json` so a generated component records
+   * which option a person actually chose.
+   */
+  direction?: { id: string; label: string; rationale: string }
 
   composition: Composition
   /** The root is first. */

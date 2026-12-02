@@ -17,7 +17,12 @@ export const switchRecipe: Recipe = {
     { name: '--at-switch-track-off-hover', value: 'var(--at-fill-hover)' },
     { name: '--at-switch-track-on-hover', value: 'var(--at-brand-solid-hover)' },
     { name: '--at-switch-thumb', value: 'var(--at-surface)' },
-    { name: '--at-switch-radius', value: 'var(--at-radius-full)' },
+    {
+      name: '--at-switch-radius',
+      value: 'var(--at-radius-full)',
+      structural: true,
+      note: 'A switch track is a pill; the shape is the affordance.',
+    },
     { name: '--at-switch-duration', value: 'var(--at-duration-fast)' },
     { name: '--at-switch-ease', value: 'var(--at-ease-standard)' },
     { name: '--at-switch-focus-ring', value: 'var(--at-focus-ring)' },
