@@ -78,6 +78,7 @@ Read in this order.
 | [06 — Critique & Quality](docs/06-critique-and-quality.md) | The two-tier review: deterministic checks, then the LLM judge rubric |
 | [07 — Engineering Standards](docs/07-engineering-standards.md) | Conventions, testing, codegen rules, how generated code is validated |
 | [08 — Roadmap](docs/08-roadmap.md) | Milestones, what we build first, open questions |
+| [09 — M0 findings](docs/09-m0-findings.md) | **What the substrate spike actually proved**, and what it corrected |
 | [ADRs](docs/adr/) | Twelve decisions, each with context, alternatives and consequences |
 
 ## Skills
@@ -110,18 +111,34 @@ here, because that is what it is for.
 
 ## Status
 
-Pre-implementation. This repository currently contains the design and
-engineering documentation and the skills. No application code yet — see the
-[roadmap](docs/08-roadmap.md) for what gets built first.
+**M0 complete.** The substrate spike ran on 2026-12-02 and all four probes
+passed — see [09 — M0 findings](docs/09-m0-findings.md). Spike code is in
+[`spikes/`](spikes/); there is no application code yet. M1 is next on the
+[roadmap](docs/08-roadmap.md).
+
+What M0 settled:
+
+- **Multi-framework export is real.** All six adapters exist on npm. The same
+  bespoke primitive ran through React and Web Components with *no change to the
+  primitive*. [ADR-0014](docs/adr/0014-multi-framework-export-confirmed.md)
+- **Mastra's durable suspend/resume works.** A cold process recovered a
+  suspended run from LibSQL and resumed it to completion.
+- **UI SDK ships ~60 complete primitives**, which changes the product: most
+  components are a styling problem, not a code-generation problem.
+  [ADR-0013](docs/adr/0013-prefer-shipped-primitives.md)
 
 ### Known risks carried into implementation
 
-1. **UI SDK is beta.** Its own docs say the APIs may still change. We pin exact
-   versions and keep a thin adapter seam. [ADR-0002](docs/adr/0002-ui-sdk-as-component-substrate.md)
-2. **Only the React adapter is documented in depth.** Vue, Svelte, Solid,
-   Angular and Web Components are listed as supported, but we have not verified
-   their package names or entry points. Multi-framework export ships React-first
-   behind a capability check. [ADR-0004](docs/adr/0004-react-first-export.md)
+1. **UI SDK is beta** (`0.1.0-beta.23`, first published 2026-11-12). We pin
+   exact versions, funnel all usage through `forge-kit` templates, and keep a
+   contract test. [ADR-0002](docs/adr/0002-ui-sdk-as-component-substrate.md)
+2. **Four adapters are unproven.** Vue, Svelte, Solid and Angular exist but have
+   not been run. They ship when their probe passes — and probes find real bugs:
+   the one M0 caught typechecked and passed every React test.
+   [ADR-0014](docs/adr/0014-multi-framework-export-confirmed.md)
 3. **UI SDK has no design-token system.** That gap is Atelier's job, which is
    why the Charter and the token compiler are first-class.
    [ADR-0006](docs/adr/0006-tokens-as-compiled-artifact.md)
+4. **The LLM judge is still unmeasured.** M0 called no models. Whether the judge
+   is stable enough to drive a refine loop is untested and needs a golden set
+   before M3.

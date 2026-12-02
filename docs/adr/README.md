@@ -12,7 +12,7 @@ once accepted; a changed mind produces a new record that supersedes the old one.
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-ui-sdk-as-component-substrate.md) | UI SDK as the component substrate | Accepted |
 | [0003](0003-mastra-for-orchestration.md) | Mastra for agent orchestration | Accepted |
-| [0004](0004-react-first-export.md) | React-first multi-framework export, gated by capability probes | Accepted |
+| [0004](0004-react-first-export.md) | React-first multi-framework export, gated by capability probes | ~~Accepted~~ Superseded by 0014 |
 | [0005](0005-human-in-the-loop-via-workflow-suspend.md) | Human-in-the-loop via durable workflow suspension | Accepted |
 | [0006](0006-tokens-as-compiled-artifact.md) | Design tokens are compiled, never hand-written | Accepted |
 | [0007](0007-sandboxed-preview.md) | Generated code renders in a separate-origin sandbox | Accepted |
@@ -21,3 +21,5 @@ once accepted; a changed mind produces a new record that supersedes the old one.
 | [0010](0010-output-is-a-publishable-package.md) | Output is a standalone publishable package with no Atelier dependency | Accepted |
 | [0011](0011-bounded-refinement-loop.md) | The refinement loop is bounded and admits defeat | Accepted |
 | [0012](0012-oklch-colour-model.md) | Palettes are authored and stored in OKLCH | Accepted |
+| [0013](0013-prefer-shipped-primitives.md) | Prefer a shipped primitive; compose behaviours only when none fits | Accepted |
+| [0014](0014-multi-framework-export-confirmed.md) | Multi-framework export confirmed; probes become correctness tests | Accepted |

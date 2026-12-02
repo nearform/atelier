@@ -3,6 +3,11 @@
 Everything agentic lives in `apps/engine` and is built on Mastra. This document
 is the design of that engine: the agents, the tools, and the two workflows.
 
+> **Verified in [M0](09-m0-findings.md)** against `@mastra/core` 1.86.0 and
+> `@mastra/libsql` 1.32.0: a suspending step, snapshot persistence, and resume
+> from a cold process via `createRun({ runId })`. One correction — `suspendPayload`
+> is **keyed by step id**, not the bare payload.
+>
 > API note. The Mastra APIs used here — `createWorkflow`, `createStep`,
 > `.then` / `.parallel` / `.branch` / `.dountil` / `.foreach` / `.map`,
 > `suspend()` with `suspendSchema` and `resumeSchema`, `run.resume({ step,
@@ -37,7 +42,8 @@ model in the loop.
 | Agent | Job | Output shape | Notes |
 | --- | --- | --- | --- |
 | `charterAgent` | Turn a loose brief into three coherent, *distinct* looks | `CharterProposal[]` | The hardest prompt in the product. Three variations of one idea is a failure |
-| `behaviourAgent` | Map a component brief to UI SDK behaviours and a state surface | `BehaviourPlan` | Pure semantics. Never mentions styling |
+| `selectorAgent` | Decide whether a shipped primitive fits the brief, or a bespoke one is needed | `PrimitiveChoice` | Runs first. See [ADR-0013](adr/0013-prefer-shipped-primitives.md) |
+| `behaviourAgent` | Map a component brief to UI SDK behaviours and a state surface | `BehaviourPlan` | Only on the bespoke path. Pure semantics, never styling |
 | `primitiveAgent` | Write the `definePrimitive` source | `{ source: string }` | Has the `ui-sdk-primitive` skill as instructions |
 | `stylistAgent` | Write component CSS against tier-3 tokens | `{ css, tokens }` | Receives the charter and the token list; cannot emit literals |
 | `criticAgent` | Judge a rendered variant on hierarchy, clarity, craft | `Verdict` | Runs as a Mastra scorer. Never sees who made it |
@@ -129,10 +135,16 @@ export const componentPass = createWorkflow({
 })
   .then(loadCharter)
   .then(recallContext)          // past decisions + rejected directions for this project
-  .then(selectBehaviours)       // behaviourAgent → BehaviourPlan
-  .then(synthesisePrimitive)    // primitiveAgent → primitive.ts, typechecked here
+  .then(selectPrimitive)        // selectorAgent → shipped primitive, or bespoke?
+  .branch([
+    // Most components take this path: ~60 primitives ship in @ui-sdk/core.
+    [async ({ inputData }) => inputData.path === 'shipped', configureShipped],
+    // Only when nothing in the catalogue fits.
+    [async ({ inputData }) => inputData.path === 'bespoke', synthesiseBespoke],
+  ])
   .foreach(styleVariant, { concurrency: 3 })   // 3 variants against one primitive
   .then(checkVariants)          // deterministic. P0 failures repaired or dropped
+  .then(probeAdapters)          // render in every enabled adapter, assert parity
   .then(judgeVariants)          // criticAgent scorer per surviving variant
   .then(buildPreviews)
   .then(chooseVariant)          // ← suspends

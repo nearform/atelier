@@ -34,6 +34,22 @@ get right, and multi-framework output is a mechanical consequence rather than
 N independent generations that drift apart. See
 [ADR-0002](adr/0002-ui-sdk-as-component-substrate.md).
 
+## Step zero: is this component already in the box?
+
+`@ui-sdk/core` ships **~60 complete primitives** — combobox, calendar, tree,
+command palette, date picker, colour picker, carousel, OTP input and more — each
+with parts in every adapter. The first question of every component pass is
+whether one of them fits.
+
+| Answer | What Atelier does |
+| --- | --- |
+| A shipped primitive fits | Style and configure it. No behaviour composition at all |
+| One nearly fits | Use it, extend through its options and slots. Never fork it |
+| None fits | Compose a bespoke primitive from behaviours, as below |
+
+See [ADR-0013](adr/0013-prefer-shipped-primitives.md). The rest of this document
+describes the bespoke path, which is the minority case.
+
 ## Behaviours are chosen, not written
 
 UI SDK ships the hard parts as composable behaviours. Atelier's
@@ -41,7 +57,6 @@ UI SDK ships the hard parts as composable behaviours. Atelier's
 
 | Behaviour | Handles |
 | --- | --- |
-| `createPopup` | Anchoring, dismissal, focus trapping and return, layering |
 | `createRovingFocus` | Arrow-key traversal with a single tab stop |
 | `createSelection` | Single and multiple selection, range selection |
 | `createListbox` | Listbox semantics and the active-descendant relationship |
@@ -51,8 +66,12 @@ UI SDK ships the hard parts as composable behaviours. Atelier's
 | `createViewport`, `createVirtualizer` | Scroll windows, large collections |
 | `createChange` | Controlled and uncontrolled value plumbing |
 
-Helpers: `popupTrigger`, `popupContent`, `popupState`, `selects`, `spatialMove`,
-`announce`, `css`, `fuzzyScore`.
+Helpers: `selects`, `spatialMove`, `announce`, `css`, `fuzzyScore`.
+
+> **Popups are not a root-level behaviour.** `createPopup` is internal and is
+> not exported from `@ui-sdk/core`. Anchoring, dismissal and focus return are
+> reached through the `popover` primitive, `popoverPreset`, or
+> `createPopoverController`. ([M0](09-m0-findings.md))
 
 The `behaviourAgent`'s output is a **BehaviourPlan** — which behaviours, how they
 compose, what the state surface is, and which ARIA pattern the result claims to
@@ -87,7 +106,10 @@ src/combobox/
   "name": "combobox",
   "brief": "Single select, async options, clearable",
   "charterVersion": 3,
-  "behaviours": ["createPopup", "createListbox", "createTypeahead", "createRovingFocus"],
+  "path": "shipped",
+  "primitive": "@ui-sdk/core/combobox",
+  "behaviours": [],
+  "consideredBespoke": false,
   "ariaPattern": "combobox (WAI-ARIA 1.2, list autocomplete)",
   "chosenVariant": { "id": "b", "label": "Grounded" },
   "rejected": [
@@ -136,23 +158,24 @@ produces four subtly different ones.
 
 ### The honest status
 
-**React is the only adapter whose API we have verified** (`createParts` from
-`@ui-sdk/react/primitive`, React 19+, per-entry imports such as
-`import { Button } from '@ui-sdk/react/button'`).
+All six adapters exist on npm, published together at `0.1.0-beta.23`:
+`@ui-sdk/react`, `@ui-sdk/vue`, `@ui-sdk/svelte`, `@ui-sdk/solid`,
+`@ui-sdk/angular`, `@ui-sdk/web`.
 
-Vue, Svelte, Solid, Angular and Web Components are listed by UI SDK as
-supported, but at the time of writing their package names and entry points were
-not documented in a form we could read. So:
+**Verified by running them: React and Web Components.** [M0](09-m0-findings.md)
+ran the same bespoke primitive through `@ui-sdk/react/primitive`'s `createParts`
+and `@ui-sdk/web`'s, with **no change to the primitive**, and got identical
+ARIA and keyboard behaviour.
 
-- React ships in v1.
-- Every other framework is gated behind a **capability probe**: a fixture
-  primitive is rendered through the candidate adapter in CI. The emitter is
-  enabled only when the probe passes, and the probe result is recorded in the
-  repo. No framework is advertised on the strength of a marketing page.
-- The emitter interface is designed so adding one is a template plus a probe.
+Vue, Svelte, Solid and Angular have not been run. They ship when their probe
+passes, not before — existence is not evidence.
 
-See [ADR-0004](adr/0004-react-first-export.md). This is the biggest unknown in
-the project and the roadmap treats it as such.
+Each adapter's **capability probe** renders a fixture primitive and asserts the
+same ARIA and keyboard behaviour as React. That probe is a correctness check,
+not a packaging check: it is what caught the `sync` bug described in
+[M0](09-m0-findings.md), which typechecked and passed every React test.
+
+See [ADR-0014](adr/0014-multi-framework-export-confirmed.md).
 
 ## The state matrix
 

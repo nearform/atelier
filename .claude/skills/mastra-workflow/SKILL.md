@@ -9,6 +9,10 @@ Everything agentic lives in `apps/engine`. This skill is the house conventions.
 The design is in `docs/04-agent-workflows.md`; the decision is in
 `docs/adr/0003-mastra-for-orchestration.md`.
 
+> **Verified in [M0](../../../docs/09-m0-findings.md)** against `@mastra/core`
+> 1.86.0 and `@mastra/libsql` 1.32.0: a suspending step, snapshot persistence to
+> disk, and resume from a cold process.
+>
 > **Mastra moves quickly.** The engine pins a minor version and
 > `apps/engine/src/mastra/__contract__.test.ts` asserts the surface we depend
 > on. If the installed version contradicts this file, the installed version
@@ -196,7 +200,18 @@ trains people to ignore CI.
 and outputs, and **time-travel replay of a suspended run** — which is how you
 debug a decision point without re-running six model calls to get back to it.
 
-For a suspended run: `result.status === 'suspended'`, `result.suspended` is an
-array of step paths (nested workflows give `['nested', 'step']`), and
-`result.suspendPayload` is what the studio renders. `wf.getWorkflowRunById(runId)`
-recovers a run from storage.
+For a suspended run: `result.status === 'suspended'` and `result.suspended` is
+an array of step *paths* — `[['choose-variant']]`, or `[['nested', 'step']]` for
+a nested workflow.
+
+**`result.suspendPayload` is keyed by step id**, not the bare payload:
+
+```ts
+// { "choose-variant": { kind: "choose-variant", variants, recommendation } }
+const path = result.suspended[0]
+const payload = result.suspendPayload[path[path.length - 1]]
+switch (payload.kind) { /* … */ }
+```
+
+Unwrap before switching on `kind`. Recover a run from storage with
+`wf.createRun({ runId })` — that is all a cold process needs.

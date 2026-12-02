@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atelier M0 — web components</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>ui-tone-picker{display:flex;gap:4px}</style>
+</head>
+<body>
+  <main>
+    <h1>Probe C · web components</h1>
+    <p>The same <code>tonePicker</code> primitive, zero changes.</p>
+    <ui-tone-picker class="tone-picker" default-value="grounded" aria-label="Tone">
+      <ui-tone-item value="quiet"><button class="tone-item">Quiet</button></ui-tone-item>
+      <ui-tone-item value="grounded"><button class="tone-item">Grounded</button></ui-tone-item>
+      <ui-tone-item value="expressive"><button class="tone-item">Expressive</button></ui-tone-item>
+      <ui-tone-item value="loud"><button class="tone-item">Loud</button></ui-tone-item>
+    </ui-tone-picker>
+  </main>
+  <script type="module" src="/src/web-probe.ts"></script>
+</body></html>

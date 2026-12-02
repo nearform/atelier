@@ -1,6 +1,11 @@
 # ADR-0004 — React-first multi-framework export, gated by capability probes
 
-**Status:** Accepted · 2026-12-02
+**Status:** ~~Accepted~~ **Superseded by [ADR-0014](0014-multi-framework-export-confirmed.md)** · 2026-12-02
+
+> M0 found that all six adapters exist on npm and that the same primitive runs
+> unchanged through `@ui-sdk/web`. The premise of this record — that the
+> non-React adapters could not be confirmed — was false; it was based on the
+> documentation site rather than the registry. Kept for the reasoning.
 
 ## Context
 

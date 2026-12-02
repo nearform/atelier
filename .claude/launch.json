@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "m0-spike",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--dir", "spikes/m0", "exec", "vite", "--port", "5181", "--strictPort"],
+      "port": 5181
+    }
+  ]
+}

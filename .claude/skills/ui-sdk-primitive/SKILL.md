@@ -12,17 +12,40 @@ in it. Framework adapters render it. Everything Atelier does follows from this.
 Full context: `docs/05-component-model.md` and
 `docs/adr/0002-ui-sdk-as-component-substrate.md`.
 
-> **UI SDK is beta.** Its own docs say APIs may change. Versions are pinned
-> exactly, all usage goes through `forge-kit` templates, and
-> `__contract__.test.ts` asserts the surface we depend on. If something here
-> contradicts the installed version, the installed version wins — and fix this
-> file.
+> **UI SDK is beta.** Versions are pinned exactly, all usage goes through
+> `forge-kit` templates, and `__contract__.test.ts` asserts the surface we
+> depend on. If something here contradicts the installed version, the installed
+> version wins — and fix this file.
+>
+> Everything below was verified against `0.1.0-beta.23` in
+> [M0](../../../docs/09-m0-findings.md).
+
+## First: do not write one
+
+`@ui-sdk/core` ships **~60 complete primitives**. Before composing anything,
+check the catalogue — combobox, calendar, tree, command, date-picker,
+colour-picker, carousel, OTP input and more, each with parts in every adapter.
+
+Style and configure a shipped primitive when one fits; extend it through its
+options and slots when one nearly fits; compose a bespoke primitive only when
+none does. See [ADR-0013](../../../docs/adr/0013-prefer-shipped-primitives.md).
+The rest of this skill is the bespoke path.
+
+Two traps when using a shipped primitive, both found by running them:
+
+- The root component is a **logical wrapper, not an element**. It takes no
+  `className`. Style the parts, or wrap it yourself.
+- Passing `items` to the root **renders and filters the list for you**. Mapping
+  the item part by hand bypasses the filtered list and throws at runtime.
 
 ## Shape
 
 ```ts
 const muteButton = definePrimitive({
   name: 'mute-button',
+  // REQUIRED: every option needs a PropKind so adapters know how to read it.
+  // "value" and "callback" cannot come from an attribute.
+  options: { muted: 'boolean', defaultMuted: 'boolean', onMutedChange: 'callback' },
   state: () => ({ muted: false }),
   api: (context) => ({
     toggle: () => context.store.set({ muted: !context.store.get().muted }),
@@ -53,7 +76,6 @@ focus management.
 
 | Behaviour | Handles |
 | --- | --- |
-| `createPopup` | Anchoring, dismissal, focus trap and return, layering |
 | `createRovingFocus` | Arrow traversal with one tab stop |
 | `createSelection` | Single, multiple, range selection |
 | `createListbox` | Listbox semantics, active descendant |
@@ -63,14 +85,35 @@ focus management.
 | `createViewport`, `createVirtualizer` | Scroll windows, large collections |
 | `createChange` | Controlled and uncontrolled value plumbing |
 
-Helpers: `popupTrigger`, `popupContent`, `popupState`, `selects`, `spatialMove`,
-`announce`, `css`, `fuzzyScore`.
+Helpers: `selects`, `spatialMove`, `announce`, `css`, `fuzzyScore`. Also
+exported and useful: `createGridFocus`, `createCellRange`, `createTransfer`,
+`createSpans`, `createInlineEdit`, `createStickToBottom`.
+
+> **There is no `createPopup`.** It is internal and not exported from
+> `@ui-sdk/core`. Popup behaviour — anchoring, dismissal, focus return — comes
+> from the `popover` primitive, `popoverPreset`, or `createPopoverController`.
+
+**`createRovingFocus` takes a slot name and a state key, not an items array**,
+and `orientation` and `loop` are *functions*:
+
+```ts
+const roving = createRovingFocus(context, {
+  slot: 'item',                      // the item slot's name
+  key: 'focused',                    // a state key, started at null
+  orientation: () => 'horizontal',
+  loop: () => context.store.get().loop,
+  preferred: ({ key }) => context.store.get().value === key,
+})
+```
+
+Wire the item slot with all four of `selects`, `attrs` (`roving.tabIndex`),
+`on.keydown` and `bind` (`roving.bind`). Three of the four is a silent failure.
 
 Common compositions and the ARIA pattern each claims are in
 [`references/behaviours.md`](references/behaviours.md).
 
 **If you are writing a keydown handler that moves focus, stop.** That is
-`createRovingFocus`. The same goes for outside-click dismissal (`createPopup`),
+`createRovingFocus`. The same goes for outside-click dismissal (popover composition),
 and for controlled/uncontrolled value logic (`createChange`). Hand-rolling these
 is the single most likely source of a subtly broken component, and it is exactly
 what the substrate was chosen to prevent.
@@ -90,6 +133,17 @@ claims `combobox` and omits `aria-expanded` fails at P0.
 **State is derived from behaviour, not invented.** If a behaviour already owns
 `open`, do not keep a second `isOpen` in `state`. Two sources of truth for one
 fact is the bug you will spend an afternoon on.
+
+**Anything in `state` derived from an option must be re-derived in `sync`.**
+Reading it once in `state` works in React, because React passes options on the
+first render — and silently breaks in custom elements, which receive object
+props after construction. The component renders, focus moves, and the derived
+state never updates. This bug typechecks and passes every React test; only
+`adapter-parity` finds it. ([M0](../../../docs/09-m0-findings.md))
+
+**A disabled item stays focusable but must not be selectable.** Roving focus
+moves onto disabled items on purpose — that is correct ARIA. Guard the
+*selection*, not the focus.
 
 **`api` is the only mutation surface.** Slots call `api` methods. Slots never
 write to the store directly.
@@ -116,9 +170,10 @@ template is testable, diffable and fixable in one place. A model writing four
 adapters produces four subtly different ones, and the differences surface as
 "it works in React but not in Vue" bug reports months later.
 
-**Only React is verified.** Other frameworks are gated behind capability probes
-in CI; an emitter ships only when its probe passes. See
-`docs/adr/0004-react-first-export.md`.
+**React and Web Components are verified**; the same primitive runs through both
+with no change to the primitive file. Vue, Svelte, Solid and Angular exist on
+npm but have not been run — they ship when their probe passes. See
+[ADR-0014](../../../docs/adr/0014-multi-framework-export-confirmed.md).
 
 ## Reviewing a primitive
 
@@ -131,6 +186,8 @@ in CI; an emitter ships only when its probe passes. See
 6. Are loading, empty, error and disabled real states in the primitive, or
    styling afterthoughts?
 7. Does `primitive.ts` import any framework? It must not.
+8. Is every option-derived piece of state re-derived in `sync`?
+9. Does every option have a `PropKind` in the `options` schema?
 8. Does the CSS reference only tier-3 tokens?
 
 ## Styling contract

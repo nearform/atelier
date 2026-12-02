@@ -3,24 +3,25 @@
 Ordered by what de-risks the most, soonest. Each milestone ends in something
 runnable, because a design tool that cannot be looked at cannot be judged.
 
-## M0 — Prove the substrate (1 week)
+## M0 — Prove the substrate ✅ *complete, 2026-12-02*
 
-Before building anything, answer the questions that could invalidate the design.
+- [x] Hand-write a bespoke `definePrimitive` from raw behaviours. **Pass** — and
+      it corrected three API assumptions. `createPopup` turned out not to be
+      public at all.
+- [x] Render it through `@ui-sdk/react`'s `createParts`. **Pass** — correct
+      `data-slot` naming, roving tab stop on the checked item, full ARIA.
+- [x] Probe a non-React adapter. **Pass** — `@ui-sdk/web`, same primitive, zero
+      changes, identical keyboard behaviour. All six adapters exist on npm.
+- [x] Mastra suspend/resume across processes with LibSQL. **Pass** — a cold
+      process recovered the run by id and resumed it to success.
 
-- [ ] Hand-write one `definePrimitive` for a combobox using `createPopup`,
-      `createListbox`, `createTypeahead`, `createRovingFocus`. Confirm the
-      behaviours compose the way the docs imply.
-- [ ] Render it through `@ui-sdk/react`'s `createParts`. Confirm the slot and
-      ARIA story end to end.
-- [ ] **Probe one non-React adapter.** Find the real package name and entry
-      point for the Vue or Web Components adapter and render the same primitive.
-      Record the result. This is the single largest unknown in the project.
-- [ ] Build a Mastra workflow with one suspending step. Resume it from a
-      different process after a restart, with LibSQL storage. Confirm the
-      snapshot survives.
+**Outcome:** the architecture survives. Full write-up, including the two bugs
+the spike found and the eight amendments it forced, in
+[09 — M0 findings](09-m0-findings.md).
 
-**Exit criterion:** both substrate assumptions are verified or the architecture
-changes. M0 is allowed to kill the plan; that is what it is for.
+The biggest change was not a risk being retired but a discovery: UI SDK ships
+~60 complete primitives, so most components are a styling problem rather than a
+code-generation problem ([ADR-0013](adr/0013-prefer-shipped-primitives.md)).
 
 ## M1 — Charter and tokens (2 weeks)
 
@@ -35,7 +36,10 @@ set out, with a specimen you can look at.
 
 ## M2 — One component, end to end, headless (2 weeks)
 
-- [ ] `apps/engine`: `behaviourAgent`, `primitiveAgent`, `stylistAgent`, tools.
+- [ ] `apps/engine`: `selectorAgent` (shipped vs bespoke), `behaviourAgent`,
+      `primitiveAgent`, `stylistAgent`, tools.
+- [ ] Both generation paths: configure a shipped primitive, and compose a
+      bespoke one. The shipped path first — it covers most components.
 - [ ] `componentPass` without the human step — generate, check, write.
 - [ ] `packages/forge-kit`: primitive template, React emitter, package scaffold.
 - [ ] `packages/critic`: rendered checks via Playwright + axe.
@@ -65,20 +69,23 @@ result is better than what M2 produced unattended.
 later components accepted with fewer rounds than earlier ones? If not, the
 memory design is wrong and that is the thing to fix.
 
-## M5 — Export beyond React (gated on M0)
+## M5 — Export beyond React and Web Components
 
-- [ ] Capability probes in CI for each candidate framework.
+- [ ] Capability probes for Vue, Svelte, Solid, Angular — rendering a fixture
+      and asserting ARIA and keyboard parity with React.
 - [ ] Emitters for those that pass.
 - [ ] Per-framework export entries in the generated `package.json`.
 
-Scope here is entirely determined by what M0 found. If UI SDK's non-React
-adapters are not usable yet, this becomes "make the emitter interface ready and
-wait", and multi-framework support is not advertised until it is real.
+M0 confirmed the packages exist and that the portability model works, so this is
+no longer a research milestone. It is still a real one: the bug M0 found was
+framework-specific prop timing, which is exactly where adapters differ, so each
+probe should be expected to find something.
 
 ## Open questions
 
-1. **Do the non-React adapters exist in a usable form?** Everything about
-   multi-framework export depends on the answer. M0 settles it.
+1. ~~Do the non-React adapters exist in a usable form?~~ **Answered by M0: yes.**
+   All six are on npm and Web Components was verified by running it. Vue,
+   Svelte, Solid and Angular still need their probes.
 2. **How distinct can three charter proposals actually be?** Three variations of
    one idea is a failed system pass. If the model cannot reliably produce three
    genuinely different coherent looks, the system pass needs a different

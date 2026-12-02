@@ -59,12 +59,13 @@ finding with a severity and, where possible, a fix.
 | `unit-policy` | A unit outside `constraints.allowedUnits` is used | P1 |
 | `typecheck` | `tsc --noEmit` fails on the generated component | P0 |
 | `no-atelier-import` | Output imports an `@atelier/*` package | P0 |
+| `adapter-parity` | The same primitive produces different ARIA or keyboard behaviour across enabled adapters | P0 |
 
 ### Rendered checks — measure the real DOM
 
 | Check | Fails when | Sev |
 | --- | --- | --- |
-| `contrast` | A text pair is below the charter's ratio, measured against the **real** computed background | P0 |
+| `contrast` | A text pair is below the charter's ratio, measured against the **real** computed background, **in every scheme** | P0 |
 | `aria-conformance` | axe-core violation, or the claimed ARIA pattern's required attributes are absent | P0 |
 | `target-size` | An interactive target is below `constraints.targetSize.min` | P0 |
 | `focus-visible` | No visible focus indicator, or it is indistinguishable from hover | P0 |
@@ -73,6 +74,19 @@ finding with a severity and, where possible, a fix.
 | `content-visible` | An element sits at `opacity: 0` with no animation having run | P1 |
 | `overflow` | Content clips or overlaps at 320px, 768px and 1440px | P1 |
 | `rtl` | Layout breaks under `dir="rtl"` | P2 |
+
+**`adapter-parity` earns its place.** [M0](09-m0-findings.md) found a bug that
+typechecked and passed every React test: state derived from an option was not
+re-derived in `sync`, which React hides (options arrive on the first render) and
+custom elements expose (object props arrive after construction). Rendering the
+same primitive in two adapters and comparing is the only check that finds that
+class of bug, and a generator will produce it.
+
+**Part of ARIA conformance is already free.** UI SDK's types tie a slot's
+declared `role` to the attributes and handlers it must provide, so a primitive
+claiming a role without its required ARIA fails `tsc`. The rendered axe check
+still matters — types cannot see focus order — but the floor is higher than
+planned.
 
 Contrast is computed against the actual rendered background, not the token the
 CSS names. Grey text that *should* sit on white but sits on a tinted surface is

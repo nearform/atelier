@@ -1,0 +1,24 @@
+:root { --at-neutral-1: oklch(99% 0.002 250); --at-neutral-12: oklch(18% 0.012 250);
+  --at-brand-9: oklch(55% 0.17 243); --at-radius-control: 8px;
+  /* The page forces a light surface, so it must declare a light color-scheme.
+     With `light dark` the UA hands <button> its dark-mode ButtonText — white
+     text on this white surface, ~1.05:1. See docs/09-m0-findings.md. */
+  color-scheme: light; }
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 32px;
+  background: var(--at-neutral-1); color: var(--at-neutral-12); }
+main { max-width: 60ch; }
+h2 { font-size: 19px; margin-top: 32px; }
+h2 small { font-weight: 400; opacity: .6; font-size: 13px; }
+.tone-picker { display: flex; gap: 4px; }
+.tone-item { font: inherit; color: inherit; padding: 8px 16px; border: 1px solid oklch(80% .01 250);
+  border-radius: var(--at-radius-control); background: transparent; cursor: pointer; }
+.tone-item[aria-checked="true"] { background: var(--at-brand-9); color: white; border-color: transparent; }
+.tone-item[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+.tone-item:focus-visible { outline: 2px solid var(--at-brand-9); outline-offset: 2px; }
+.combobox { position: relative; display: inline-flex; gap: 4px; }
+.combobox-input { font: inherit; padding: 8px 12px; border-radius: var(--at-radius-control);
+  border: 1px solid oklch(80% .01 250); }
+.combobox-content { background: var(--at-neutral-1); border: 1px solid oklch(85% .01 250);
+  border-radius: 10px; padding: 4px; min-width: 200px; }
+.combobox-item { padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+.combobox-item[data-highlighted] { background: oklch(93% .02 243); }
