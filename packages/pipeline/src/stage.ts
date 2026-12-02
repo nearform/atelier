@@ -129,6 +129,19 @@ export type StageResult = {
   findings: Finding[]
   /** The stories that were rendered, so a judge knows what it is looking at. */
   stories: Array<{ id: string; variant: string; state: string }>
+  /**
+   * What was actually checked on this run.
+   *
+   * Recorded because the generated package says how it was verified, and a
+   * package that claims to have been rendered in both schemes when the run
+   * skipped rendering is lying to whoever reads it next.
+   */
+  verified: {
+    typecheck: boolean
+    rendered: boolean
+    /** The contract that ran, or null if none is registered for the pattern. */
+    behaviour: string | null
+  }
 }
 
 /**
@@ -192,7 +205,11 @@ export async function stageAndCheck(opts: StageOptions): Promise<StageResult> {
     })),
   )
 
+  let didRender = false
+  let behaviour: string | null = null
+
   if (!opts.skipRendered && typeFindings.length === 0) {
+    didRender = true
     if (opts.screenshotDir) mkdirSync(opts.screenshotDir, { recursive: true })
     const rendered = await checkRendered({
       componentDir: join(stage, 'src', plan.name),
@@ -224,6 +241,7 @@ export async function stageAndCheck(opts: StageOptions): Promise<StageResult> {
       tokensCss: emitCss(compiled),
       schemes: charter.color.schemes,
     })
+    behaviour = interaction.contract ?? null
     findings.push(...interaction.findings)
     log(
       interaction.contract
@@ -240,5 +258,6 @@ export async function stageAndCheck(opts: StageOptions): Promise<StageResult> {
     componentFiles,
     findings,
     stories: stories.map(({ id, variant, state }) => ({ id, variant, state })),
+    verified: { typecheck: typeFindings.length === 0, rendered: didRender, behaviour },
   }
 }

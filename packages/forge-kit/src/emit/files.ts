@@ -283,6 +283,9 @@ export function emitMeta(plan: ComponentPlan, extra: Record<string, unknown>): E
         path: plan.path,
         primitive: plan.shipped?.corePackage ?? 'bespoke',
         ariaPattern: plan.ariaPattern,
+        // Which option a person actually chose. Without it the generated
+        // package records what was built and loses why.
+        direction: plan.direction,
         variants: plan.variants.map((v) => v.name),
         states: plan.states.map((s) => s.name),
         tokens: plan.tokens.map((t) => t.name),

@@ -414,6 +414,9 @@ const write = createStep({
       packageName: inputData.packageName,
       skipRendered: inputData.skipRendered,
       direction,
+      memory: inputData.memoryPath
+        ? { path: inputData.memoryPath, system: inputData.system }
+        : undefined,
       log: (line) => void writer?.write?.({ type: 'progress', payload: { line } }),
     })
 

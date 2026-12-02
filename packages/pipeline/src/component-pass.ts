@@ -7,8 +7,10 @@
  * component in someone's design system after a failed run is worse than no
  * component (docs/07).
  */
-import { mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { loadMemory } from '@atelier/memory'
+import { emitDesignDoc } from './design-doc.js'
 import { compile, parseCharter, type Charter, type Compiled } from '@atelier/charter'
 import {
   directionById, planComponent, planDirection, type ComponentPlan, type Direction,
@@ -40,6 +42,14 @@ export type ComponentRunOptions = {
    * one has to be able to carry it.
    */
   direction?: Direction
+  /**
+   * The project's decision log, for `DESIGN.md`.
+   *
+   * Optional: the document is written either way, and with it the decisions
+   * table is filled in — which is the part that explains why the system looks
+   * the way it does, and the part normally lost.
+   */
+  memory?: { path: string; system: string }
 }
 
 export type ComponentRunResult = {
@@ -140,9 +150,38 @@ export async function runComponentPass(
     const blocking = staged.findings.filter((f) => f.severity <= 1)
     if (blocking.length) return { ok: false, plan, findings: staged.findings, written: [] }
 
+    // The package records how it was verified, so DESIGN.md can describe
+    // what happened rather than what usually happens.
+    const metaPath = join('src', plan.name, 'meta.json')
+    const files = staged.files.map((file) =>
+      file.path === metaPath
+        ? {
+            ...file,
+            contents: `${JSON.stringify(
+              { ...JSON.parse(file.contents), verified: staged.verified },
+              null,
+              2,
+            )}\n`,
+          }
+        : file,
+    )
+
     const outRoot = resolve(opts.outDir)
     mkdirSync(outRoot, { recursive: true })
-    const written = writeAll(outRoot, staged.files)
+    const written = writeAll(outRoot, files)
+
+    // Rewritten on every successful pass, so it cannot drift from the package
+    // it describes. Every sentence in it is derived from a file beside it.
+    const memory = opts.memory
+      ? loadMemory(opts.memory.path, opts.memory.system).memory
+      : undefined
+    writeFileSync(
+      join(outRoot, 'DESIGN.md'),
+      emitDesignDoc({ charter, systemDir: outRoot, memory }),
+      'utf8',
+    )
+    written.push('DESIGN.md')
+
     return { ok: true, plan, findings: staged.findings, written }
   } finally {
     rmSync(staged.dir, { recursive: true, force: true })

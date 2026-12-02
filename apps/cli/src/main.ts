@@ -14,7 +14,9 @@ import {
   charterFromBrief, compile, emitContrastReport, emitCss, emitSpecimen, parseCharter,
 } from '@atelier/charter'
 import { checkCssTokens, contextFromCompiled, formatFinding } from '@atelier/critic'
-import { lockCharter, runComponent, runFanOut, runSystemPass } from '@atelier/pipeline'
+import {
+  lockCharter, reportCharterEdit, runComponent, runFanOut, runSystemPass,
+} from '@atelier/pipeline'
 
 const USAGE = `atelier — design system tooling
 
@@ -22,6 +24,8 @@ const USAGE = `atelier — design system tooling
                        [--shape sharp|soft|round] [--tone product|editorial] [--out charter.json]
 
   atelier charter compile <charter.json> [--out tokens.css]
+  atelier charter diff    <before.json> <after.json> [--system dir]
+                          what an edit does to the components already generated
   atelier specimen        <charter.json> [--out specimen.html]
   atelier check           <charter.json> <file.css...>
 
@@ -108,6 +112,49 @@ function charterCompile(argv: string[]): void {
     Object.keys(compiled.tier2Static).length +
     Object.keys(compiled.tier2ByScheme.light ?? {}).length
   console.log(`wrote ${values.out} — ${tokenCount} tokens, ${compiled.contrast.length} pairs verified`)
+}
+
+/**
+ * What an edit does to what has already been built.
+ *
+ * Exits non-zero only on **breaking**, so it can sit in a pre-commit hook
+ * without crying wolf: an advisory edit is a normal thing to do, and a gate
+ * that fails on every colour change is a gate somebody disables.
+ */
+function charterDiff(argv: string[]): void {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: { system: { type: 'string', default: 'design-system' } },
+  })
+  const [beforePath, afterPath] = positionals
+  if (!beforePath || !afterPath) {
+    console.error('usage: atelier charter diff <before.json> <after.json> [--system dir]')
+    process.exit(2)
+  }
+
+  const report = reportCharterEdit({
+    before: readCharter(beforePath),
+    after: readCharter(afterPath),
+    systemDir: values.system!,
+  })
+
+  console.log(report.summary)
+  if (report.diff.problems.length) {
+    console.log()
+    for (const problem of report.diff.problems) console.log(`  ✗ ${problem}`)
+  }
+
+  const mark = { unaffected: ' ', advisory: '~', breaking: '✗' } as const
+  if (report.components.length) console.log()
+  for (const component of report.components) {
+    console.log(`${mark[component.verdict]} ${component.component.padEnd(12)} ${component.reason}`)
+  }
+
+  if (report.verdict === 'advisory') {
+    console.log('\nRe-run the advisory components to re-verify what is measured in a browser.')
+  }
+  process.exit(report.verdict === 'breaking' ? 1 : 0)
 }
 
 function specimen(argv: string[]): void {
@@ -318,6 +365,7 @@ switch (command) {
   case 'charter':
     if (sub === 'init') charterInit(rest)
     else if (sub === 'compile') charterCompile(rest)
+    else if (sub === 'diff') charterDiff(rest)
     else { console.error(USAGE); process.exit(2) }
     break
   case 'specimen':
