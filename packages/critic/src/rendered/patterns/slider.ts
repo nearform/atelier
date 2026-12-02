@@ -15,10 +15,10 @@ export const sliderPattern: PatternContract = {
   pattern: 'slider',
   description: 'Slider: arrows step, Home/End jump to the ends, the range is never exceeded.',
 
-  async run({ page, prefix, scheme }) {
+  async run({ page, root, scheme }) {
     const findings: Finding[] = []
     const where = (what: string) => `${what} · ${scheme}`
-    const control = page.locator(`.${prefix} [role="slider"], .${prefix}[role="slider"]`).first()
+    const control = page.locator(`${root} [role="slider"], ${root}[role="slider"]`).first()
 
     if ((await control.count()) === 0) {
       return [

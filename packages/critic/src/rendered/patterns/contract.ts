@@ -21,10 +21,37 @@ export type PatternContract = {
 
 export type ContractContext = {
   page: Page
-  /** The component's class prefix, e.g. `at-dialog`. */
+  /** The component's class prefix, e.g. `at-dialog`. Used in messages. */
   prefix: string
+  /**
+   * Selector for the component root.
+   *
+   * A contract is a claim about a *pattern*, not about our emitter: the same
+   * tablist rules hold whether the element is found by class, by `data-slot`
+   * or by anything else. Building selectors here rather than from a class
+   * prefix is what lets the identical contract run against a generated React
+   * component and against the Vue, Svelte, Solid and Web Component adapters,
+   * which is the whole of `adapter-parity`.
+   */
+  root: string
+  /** Selector for a named part — `tab`, `list`, `content`, `backdrop`. */
+  part(name: string): string
   scheme: 'light' | 'dark'
 }
+
+/** Selectors for a component emitted by this product: `.at-tabs-tab`. */
+export const byClass = (prefix: string) => ({
+  prefix,
+  root: `.${prefix}`,
+  part: (name: string) => `.${prefix}-${name}`,
+})
+
+/** Selectors for any UI SDK rendering, whatever framework produced it. */
+export const bySlot = (name: string) => ({
+  prefix: name,
+  root: `[data-slot="${name}"]`,
+  part: (part: string) => `[data-slot="${name}-${part}"]`,
+})
 
 export const finding = (
   rule: string,

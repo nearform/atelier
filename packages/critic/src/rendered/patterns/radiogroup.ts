@@ -13,10 +13,10 @@ export const radioGroupPattern: PatternContract = {
   pattern: 'radiogroup',
   description: 'Radio group: one tab stop, arrows move and select, disabled stays reachable.',
 
-  async run({ page, prefix, scheme }) {
+  async run({ page, root, part, scheme }) {
     const findings: Finding[] = []
     const where = (what: string) => `${what} · ${scheme}`
-    const radios = page.locator(`.${prefix}`)
+    const radios = page.locator(root)
     const count = await radios.count()
 
     if (count < 2) {
@@ -50,7 +50,7 @@ export const radioGroupPattern: PatternContract = {
           document
             .querySelector(`${sel}[data-checked], ${sel}[aria-checked="true"]`)
             ?.textContent?.trim() ?? null,
-        `.${prefix}`,
+        root,
       )
 
     // --- arrows move focus AND selection ----------------------------------
@@ -86,7 +86,7 @@ export const radioGroupPattern: PatternContract = {
     await page.waitForTimeout(30)
     const left = await page.evaluate(
       (sel) => document.activeElement?.closest(sel) === null,
-      `.${prefix}-group`,
+      part('group'),
     )
     if (!left) {
       findings.push(

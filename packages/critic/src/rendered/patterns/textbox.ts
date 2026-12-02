@@ -17,14 +17,14 @@ export const textboxPattern: PatternContract = {
   pattern: 'textbox',
   description: 'Textbox: it takes typed input, and holds what was typed.',
 
-  async run({ page, prefix, scheme }) {
+  async run({ page, root, prefix, scheme }) {
     const findings: Finding[] = []
     const where = (what: string) => `${what} · ${scheme}`
 
     const control = page
       .locator(
-        `.${prefix}[role="textbox"], .${prefix} [role="textbox"], ` +
-          `input.${prefix}, textarea.${prefix}, .${prefix} input, .${prefix} textarea`,
+        `${root}[role="textbox"], ${root} [role="textbox"], ` +
+          `input${root}, textarea${root}, ${root} input, ${root} textarea`,
       )
       .first()
 

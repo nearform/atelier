@@ -23,12 +23,12 @@ export const buttonPattern: PatternContract = {
   pattern: 'button',
   description: 'Button: Space and Enter both activate it.',
 
-  async run({ page, prefix, scheme }) {
+  async run({ page, root, prefix, scheme }) {
     const findings: Finding[] = []
     const where = (what: string) => `${what} · ${scheme}`
 
     const control = page
-      .locator(`.${prefix}[role="button"], .${prefix}, button.${prefix}`)
+      .locator(`${root}[role="button"], ${root}`)
       .first()
 
     if ((await control.count()) === 0) {

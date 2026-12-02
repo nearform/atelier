@@ -16,6 +16,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import type { Finding } from '../finding.js'
 import { contractFor } from './patterns/index.js'
+import { byClass } from './patterns/contract.js'
 
 const require_ = createRequire(import.meta.url)
 
@@ -167,7 +168,7 @@ export async function checkInteractions(
       }
 
       findings.push(
-        ...(await contract.run({ page, prefix: `at-${opts.componentName}`, scheme })),
+        ...(await contract.run({ ...byClass(`at-${opts.componentName}`), page, scheme })),
       )
       await page.close()
     }

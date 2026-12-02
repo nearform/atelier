@@ -13,11 +13,11 @@ export const dialogModal: PatternContract = {
   pattern: 'dialog',
   description: 'Modal dialog: opens from its trigger, traps focus, Escape dismisses, focus returns.',
 
-  async run({ page, prefix, scheme }) {
+  async run({ page, part, prefix, scheme }) {
     const findings: Finding[] = []
     const where = (what: string) => `${what} · ${scheme}`
-    const trigger = page.locator(`.${prefix}-trigger`).first()
-    const content = page.locator(`.${prefix}-content`).first()
+    const trigger = page.locator(part('trigger')).first()
+    const content = page.locator(part('content')).first()
 
     if ((await trigger.count()) === 0) {
       return [
@@ -64,7 +64,7 @@ export const dialogModal: PatternContract = {
         const el = document.querySelector(sel)
         return el ? el.contains(document.activeElement) : false
       },
-      `.${prefix}-content`,
+      part('content'),
     )
     if (!focusInside) {
       findings.push(
@@ -77,7 +77,7 @@ export const dialogModal: PatternContract = {
     }
 
     // --- a backdrop exists -------------------------------------------------
-    const backdrop = page.locator(`.${prefix}-backdrop`).first()
+    const backdrop = page.locator(part('backdrop')).first()
     if ((await backdrop.count()) === 0) {
       findings.push(
         finding(
@@ -103,7 +103,7 @@ export const dialogModal: PatternContract = {
             ? null
             : `${active.tagName.toLowerCase()}.${active.className || '-'}`
         },
-        `.${prefix}-content`,
+        part('content'),
       )
       if (outside) {
         escaped = outside
@@ -136,7 +136,7 @@ export const dialogModal: PatternContract = {
     } else {
       const returned = await page.evaluate(
         (sel) => document.activeElement?.closest(sel) !== null,
-        `.${prefix}-trigger`,
+        part('trigger'),
       )
       if (!returned) {
         findings.push(

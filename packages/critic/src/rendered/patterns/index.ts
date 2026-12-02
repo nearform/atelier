@@ -8,6 +8,7 @@ import { sliderPattern } from './slider.js'
 import { tabsPattern } from './tabs.js'
 
 export type { PatternContract, ContractContext } from './contract.js'
+export { byClass, bySlot } from './contract.js'
 
 /**
  * Behavioural contracts by ARIA pattern.

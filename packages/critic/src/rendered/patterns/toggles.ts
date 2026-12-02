@@ -56,14 +56,14 @@ function toggleContract(pattern: 'switch' | 'checkbox'): PatternContract {
     pattern,
     description: `${pattern[0]!.toUpperCase()}${pattern.slice(1)}: Space toggles it, and the accessible state follows.`,
 
-    async run({ page, prefix, scheme }: ContractContext) {
+    async run({ page, root, prefix, scheme }: ContractContext) {
       const findings: Finding[] = []
       const where = (what: string) => `${what} · ${scheme}`
 
       const control = page
         .locator(
-          `.${prefix} [role="${pattern}"], .${prefix}[role="${pattern}"], ` +
-            `.${prefix} input[type="checkbox"], .${prefix}input[type="checkbox"]`,
+          `${root} [role="${pattern}"], ${root}[role="${pattern}"], ` +
+            `${root} input[type="checkbox"], input${root}[type="checkbox"]`,
         )
         .first()
 

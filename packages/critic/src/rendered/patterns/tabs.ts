@@ -14,10 +14,10 @@ export const tabsPattern: PatternContract = {
   pattern: 'tabs',
   description: 'Tabs: one tab stop, arrows traverse, disabled tabs stay reachable.',
 
-  async run({ page, prefix, scheme }) {
+  async run({ page, part, scheme }) {
     const findings: Finding[] = []
     const where = (what: string) => `${what} · ${scheme}`
-    const tabs = page.locator(`.${prefix}-tab`)
+    const tabs = page.locator(part('tab'))
     const count = await tabs.count()
 
     if (count < 2) {
@@ -113,7 +113,7 @@ export const tabsPattern: PatternContract = {
     await page.waitForTimeout(30)
     const leftTheList = await page.evaluate(
       (sel) => document.activeElement?.closest(sel) === null,
-      `.${prefix}-list`,
+      part('list'),
     )
     if (!leftTheList) {
       findings.push(
