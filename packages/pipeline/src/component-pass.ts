@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { compile, parseCharter, type Charter, type Compiled } from '@atelier/charter'
 import {
-  directionById, planComponent, planDirection, type ComponentPlan,
+  directionById, planComponent, planDirection, type ComponentPlan, type Direction,
 } from '@atelier/forge-kit'
 import { formatFinding, type Finding } from '@atelier/critic'
 import { stageAndCheck, writeAll } from './stage.js'
@@ -32,6 +32,14 @@ export type ComponentRunOptions = {
    * just cleared every gate, including the rendered ones.
    */
   directionId?: string
+  /**
+   * A direction given whole, rather than by name.
+   *
+   * A refined direction has no entry in `DIRECTIONS` — it is a set of rungs
+   * someone arrived at by asking for "rounder, tighter" twice — so accepting
+   * one has to be able to carry it.
+   */
+  direction?: Direction
 }
 
 export type ComponentRunResult = {
@@ -74,7 +82,8 @@ export async function runComponentPass(
   if (!loaded.ok) return { ok: false, findings: loaded.findings, written: [] }
   const { charter, compiled } = loaded
 
-  const direction = opts.directionId ? directionById(opts.directionId) : undefined
+  const direction =
+    opts.direction ?? (opts.directionId ? directionById(opts.directionId) : undefined)
   if (opts.directionId && !direction) {
     return {
       ok: false,

@@ -44,6 +44,12 @@ importers:
       '@atelier/charter':
         specifier: workspace:*
         version: link:../../packages/charter
+      '@atelier/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@atelier/forge-kit':
+        specifier: workspace:*
+        version: link:../../packages/forge-kit
       '@atelier/pipeline':
         specifier: workspace:*
         version: link:../../packages/pipeline

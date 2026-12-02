@@ -13,7 +13,9 @@
     "@atelier/pipeline": "workspace:*",
     "@mastra/core": "^1.86.0",
     "@mastra/libsql": "^1.32.0",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@atelier/contracts": "workspace:*",
+    "@atelier/forge-kit": "workspace:*"
   },
   "devDependencies": {
     "vitest": "^3.2.7"
