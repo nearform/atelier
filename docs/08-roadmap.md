@@ -1,0 +1,102 @@
+# 08 — Roadmap
+
+Ordered by what de-risks the most, soonest. Each milestone ends in something
+runnable, because a design tool that cannot be looked at cannot be judged.
+
+## M0 — Prove the substrate (1 week)
+
+Before building anything, answer the questions that could invalidate the design.
+
+- [ ] Hand-write one `definePrimitive` for a combobox using `createPopup`,
+      `createListbox`, `createTypeahead`, `createRovingFocus`. Confirm the
+      behaviours compose the way the docs imply.
+- [ ] Render it through `@ui-sdk/react`'s `createParts`. Confirm the slot and
+      ARIA story end to end.
+- [ ] **Probe one non-React adapter.** Find the real package name and entry
+      point for the Vue or Web Components adapter and render the same primitive.
+      Record the result. This is the single largest unknown in the project.
+- [ ] Build a Mastra workflow with one suspending step. Resume it from a
+      different process after a restart, with LibSQL storage. Confirm the
+      snapshot survives.
+
+**Exit criterion:** both substrate assumptions are verified or the architecture
+changes. M0 is allowed to kill the plan; that is what it is for.
+
+## M1 — Charter and tokens (2 weeks)
+
+- [ ] `packages/charter`: Zod schema, OKLCH palette generation, three-tier token
+      compiler, contrast verification.
+- [ ] `packages/critic`: the source checks — token escape, tier, chain, scale.
+- [ ] CLI: `atelier charter init` from a short brief, emitting `tokens.css`.
+- [ ] A specimen page rendered from a charter.
+
+**Exit criterion:** a charter in, a correct, verified, dark-mode-complete token
+set out, with a specimen you can look at.
+
+## M2 — One component, end to end, headless (2 weeks)
+
+- [ ] `apps/engine`: `behaviourAgent`, `primitiveAgent`, `stylistAgent`, tools.
+- [ ] `componentPass` without the human step — generate, check, write.
+- [ ] `packages/forge-kit`: primitive template, React emitter, package scaffold.
+- [ ] `packages/critic`: rendered checks via Playwright + axe.
+
+**Exit criterion:** `atelier component "Button: primary, secondary, ghost"`
+produces a component that typechecks, passes every tier-1 check, and renders.
+
+## M3 — The human in the loop (2 weeks)
+
+- [ ] `criticAgent` as a Mastra scorer; the full rubric.
+- [ ] Variant fan-out, P0 gate, recommendation.
+- [ ] `chooseVariant` suspension; `refine` loop with its three-round cap.
+- [ ] `packages/preview`: esbuild bundling into the sandboxed origin.
+- [ ] `apps/studio`: session view, choice cards, live preview, resume.
+
+**Exit criterion:** a person designs a combobox by making three choices, and the
+result is better than what M2 produced unattended.
+
+## M4 — A system, not a component (2 weeks)
+
+- [ ] `systemPass`: three distinct looks, specimens, lock.
+- [ ] Agent memory: decisions and rejected directions, scoped per project.
+- [ ] Charter edit flow with the unaffected / advisory / breaking diff report.
+- [ ] `scribeAgent` and generated `DESIGN.md`.
+
+**Exit criterion:** build ten components for one charter and measure it — are
+later components accepted with fewer rounds than earlier ones? If not, the
+memory design is wrong and that is the thing to fix.
+
+## M5 — Export beyond React (gated on M0)
+
+- [ ] Capability probes in CI for each candidate framework.
+- [ ] Emitters for those that pass.
+- [ ] Per-framework export entries in the generated `package.json`.
+
+Scope here is entirely determined by what M0 found. If UI SDK's non-React
+adapters are not usable yet, this becomes "make the emitter interface ready and
+wait", and multi-framework support is not advertised until it is real.
+
+## Open questions
+
+1. **Do the non-React adapters exist in a usable form?** Everything about
+   multi-framework export depends on the answer. M0 settles it.
+2. **How distinct can three charter proposals actually be?** Three variations of
+   one idea is a failed system pass. If the model cannot reliably produce three
+   genuinely different coherent looks, the system pass needs a different
+   mechanism — possibly seeded archetypes rather than open generation.
+3. **Is the LLM judge stable enough to drive a loop?** If the same variant
+   scores 6 and 9 across runs, the refine loop is chasing noise. Needs
+   measurement on a golden set before M3 ships. A sampled multi-judge consensus
+   is the fallback.
+4. **How much does a pass cost?** A dozen model calls, several on the most
+   capable class. If a component costs more than an hour of the user's time is
+   worth, the model assignment table is wrong.
+5. **Where does the workspace live?** Local filesystem is assumed. A hosted
+   version needs a different answer and it changes the security model.
+6. **Is UI SDK's beta status survivable?** It is used for exactly the things
+   that are hardest to replace. The contract test suite is the early warning;
+   the fallback — our own primitive layer — is expensive and worth avoiding.
+
+## Explicitly not planned
+
+Figma sync, page composition, a hosted registry, React Native, visual drag-and-
+drop editing. See [01 — Product](01-product.md) for why.

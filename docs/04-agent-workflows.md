@@ -1,0 +1,297 @@
+# 04 — Agent Workflows
+
+Everything agentic lives in `apps/engine` and is built on Mastra. This document
+is the design of that engine: the agents, the tools, and the two workflows.
+
+> API note. The Mastra APIs used here — `createWorkflow`, `createStep`,
+> `.then` / `.parallel` / `.branch` / `.dountil` / `.foreach` / `.map`,
+> `suspend()` with `suspendSchema` and `resumeSchema`, `run.resume({ step,
+> resumeData })`, `structuredOutput`, `createTool`, `createScorer` — were read
+> from the Mastra docs on 2026-12-02. Mastra moves quickly. The engine pins a
+> minor version and `apps/engine/src/mastra/__contract__.test.ts` asserts the
+> surface we depend on, so an upgrade that moves it fails loudly.
+
+## Principles
+
+**Agents decide, tools act.** Anything with an effect — writing a file,
+compiling tokens, bundling a preview, running a check — is a tool or plain
+TypeScript in a step. An agent never writes to disk. This keeps the effectful
+surface small, testable and auditable.
+
+**Deterministic beats agentic wherever it can.** Contrast is arithmetic. Token
+escapes are a parse. Focus order is a DOM walk. None of that goes near a model:
+it is faster, free, and it cannot be talked out of a verdict. Models are used
+for the things that genuinely need judgement — mapping a brief to behaviours,
+writing code, and critiquing a design.
+
+**Every step is small and individually testable.** A step takes typed input and
+returns typed output. Steps that call an agent are thin wrappers around a
+`generate` with a schema, so the interesting logic is always testable without a
+model in the loop.
+
+**Structure the output, always.** Every agent call that feeds a later step uses
+`structuredOutput` with a Zod schema. Free-text parsing between steps is banned.
+
+## The agents
+
+| Agent | Job | Output shape | Notes |
+| --- | --- | --- | --- |
+| `charterAgent` | Turn a loose brief into three coherent, *distinct* looks | `CharterProposal[]` | The hardest prompt in the product. Three variations of one idea is a failure |
+| `behaviourAgent` | Map a component brief to UI SDK behaviours and a state surface | `BehaviourPlan` | Pure semantics. Never mentions styling |
+| `primitiveAgent` | Write the `definePrimitive` source | `{ source: string }` | Has the `ui-sdk-primitive` skill as instructions |
+| `stylistAgent` | Write component CSS against tier-3 tokens | `{ css, tokens }` | Receives the charter and the token list; cannot emit literals |
+| `criticAgent` | Judge a rendered variant on hierarchy, clarity, craft | `Verdict` | Runs as a Mastra scorer. Never sees who made it |
+| `scribeAgent` | Write the `DESIGN.md` entry and the component docs | `{ markdown }` | Cheap model; prose only |
+
+`criticAgent` is deliberately given the rendered result and the charter, and
+**not** the brief, the variant label, or the recommendation. A judge that knows
+which option the system prefers is not a judge.
+
+## The tools
+
+```ts
+// apps/engine/src/mastra/tools/compile-tokens.ts
+import { createTool } from '@mastra/core/tools'
+import { z } from 'zod'
+import { compile } from '@atelier/charter'
+
+export const compileTokensTool = createTool({
+  id: 'compile-tokens',
+  description:
+    'Compile a Design Charter into the three-tier CSS custom property set. ' +
+    'Returns the generated CSS and the list of semantic and component token ' +
+    'names that component CSS is allowed to reference.',
+  inputSchema: z.object({ charter: CharterSchema }),
+  outputSchema: z.object({
+    css: z.string(),
+    semanticTokens: z.array(z.string()),
+    contrastReport: z.array(
+      z.object({ pair: z.string(), ratio: z.number(), passes: z.boolean() }),
+    ),
+  }),
+  execute: async ({ charter }) => compile(charter),
+})
+```
+
+The full set: `readCharter`, `compileTokens`, `listBehaviours`, `emitComponent`,
+`runChecks`, `buildPreview`, `writeToWorkspace`, `recallDecisions`.
+
+`writeToWorkspace` is the only tool that writes outside a temp directory, and it
+is guarded: it refuses paths outside the configured workspace root, refuses to
+write a component that has not passed the P0 gate, and records every write.
+
+## Workflow 1 — the system pass
+
+```ts
+// apps/engine/src/mastra/workflows/system-pass.ts
+export const systemPass = createWorkflow({
+  id: 'system-pass',
+  inputSchema: z.object({
+    projectId: z.string(),
+    brief: z.string(),
+    assets: z.array(AssetRef).default([]),
+  }),
+  outputSchema: z.object({ charter: CharterSchema }),
+})
+  .then(gatherContext)       // parse any brand assets, pull memory for this project
+  .then(proposeLooks)        // charterAgent → 3 distinct CharterProposals
+  .then(renderSpecimens)     // compile tokens + build a specimen page per look
+  .then(chooseLook)          // ← suspends. The user picks, or edits, or asks again
+  .branch([
+    [async ({ inputData }) => inputData.action === 'regenerate', proposeLooks],
+    [async ({ inputData }) => inputData.action === 'accept',     lockCharter],
+  ])
+  .commit()
+```
+
+`renderSpecimens` matters more than it looks. A charter proposal shown as JSON
+cannot be judged. Shown as a page with real headings, real body copy at the real
+measure, a real form field and a real table row, it can be judged in seconds.
+
+## Workflow 2 — the component pass
+
+This is the core of the product.
+
+```ts
+// apps/engine/src/mastra/workflows/component-pass.ts
+export const componentPass = createWorkflow({
+  id: 'component-pass',
+  inputSchema: z.object({
+    projectId: z.string(),
+    brief: z.string(),
+    seedPrimitive: z.string().optional(),   // set when re-running an existing component
+  }),
+  outputSchema: z.object({
+    name: z.string(),
+    files: z.array(z.string()),
+    verdict: VerdictSchema,
+  }),
+})
+  .then(loadCharter)
+  .then(recallContext)          // past decisions + rejected directions for this project
+  .then(selectBehaviours)       // behaviourAgent → BehaviourPlan
+  .then(synthesisePrimitive)    // primitiveAgent → primitive.ts, typechecked here
+  .foreach(styleVariant, { concurrency: 3 })   // 3 variants against one primitive
+  .then(checkVariants)          // deterministic. P0 failures repaired or dropped
+  .then(judgeVariants)          // criticAgent scorer per surviving variant
+  .then(buildPreviews)
+  .then(chooseVariant)          // ← suspends
+  .dountil(refine, async ({ inputData }) => inputData.accepted)
+  .then(harden)                 // state matrix, stories, a11y tests
+  .then(exportAdapters)
+  .then(writeComponent)
+  .commit()
+```
+
+### The decision point, in full
+
+This step is where the product's interaction model lives, so it is worth seeing
+whole.
+
+```ts
+// apps/engine/src/mastra/workflows/steps/choose-variant.ts
+export const chooseVariant = createStep({
+  id: 'choose-variant',
+
+  inputSchema: z.object({
+    variants: z.array(JudgedVariant),
+  }),
+
+  // What the studio receives when the run suspends.
+  suspendSchema: z.object({
+    kind: z.literal('choose-variant'),
+    variants: z.array(
+      z.object({
+        id: z.string(),
+        label: z.string(),           // "Quiet", "Grounded", "Expressive"
+        rationale: z.string(),       // why this variant exists at all
+        previewUrl: z.string(),      // sandboxed iframe src
+        verdict: VerdictSchema,      // scores + findings, shown to the user
+      }),
+    ),
+    recommendation: z.object({
+      variantId: z.string(),
+      reason: z.string(),            // always shown. An opinion without a reason is noise
+    }),
+  }),
+
+  // What the studio sends back.
+  resumeSchema: z.object({
+    action: z.enum(['accept', 'accept-with-notes', 'revise-all']),
+    variantId: z.string().optional(),
+    notes: z.string().optional(),
+  }),
+
+  outputSchema: z.object({
+    chosen: JudgedVariant.optional(),
+    notes: z.string().optional(),
+    accepted: z.boolean(),
+  }),
+
+  execute: async ({ inputData, resumeData, suspend }) => {
+    if (!resumeData) {
+      const recommendation = pickBest(inputData.variants)
+      return await suspend({
+        kind: 'choose-variant',
+        variants: inputData.variants.map(toCard),
+        recommendation,
+      })
+    }
+
+    if (resumeData.action === 'revise-all') {
+      return { accepted: false, notes: resumeData.notes }
+    }
+
+    return {
+      chosen: inputData.variants.find((v) => v.id === resumeData.variantId),
+      notes: resumeData.notes,
+      accepted: resumeData.action === 'accept',
+    }
+  },
+})
+```
+
+The studio never invents this UI. It reads `suspendPayload`, switches on `kind`,
+and renders the matching card component. Adding a new kind of decision is a new
+`suspendSchema` variant plus a card — no workflow change in the studio.
+
+### The refine loop, and its cap
+
+`.dountil(refine, ({ inputData }) => inputData.accepted)` would loop forever if
+the user kept asking for changes and the agent kept missing. It does not,
+because `refine` carries its own bound:
+
+```ts
+const MAX_AUTOMATIC_ROUNDS = 3
+
+// inside refine's execute, after regenerating and re-judging:
+if (round >= MAX_AUTOMATIC_ROUNDS && !clearsQualityFloor(verdict)) {
+  // Stop guessing. Hand the problem back with what we learned.
+  return await suspend({
+    kind: 'refine-stalled',
+    round,
+    attempts: attempts.map(summarise),
+    diagnosis: verdict.findings.filter((f) => f.severity <= 1),
+  })
+}
+```
+
+Three rounds, then it stops and says so. An agent that silently burns twenty
+model calls on a problem it is not converging on is worse than one that admits
+it is stuck — and the user usually knows the one constraint that unblocks it.
+
+## Critique as a Mastra scorer
+
+The judge is registered as a scorer so its results land in storage and become
+queryable history rather than a log line.
+
+```ts
+// apps/engine/src/mastra/scorers/design-quality.ts
+import { createScorer } from '@mastra/core/evals'
+
+export const designQualityScorer = createScorer({
+  id: 'design-quality',
+  description: 'Judges a rendered component variant on hierarchy, clarity and craft.',
+  judge: { model: 'anthropic/claude-sonnet-5-5', instructions: CRITIC_INSTRUCTIONS },
+})
+  .analyze({
+    description: 'Score the variant and list findings with severities.',
+    outputSchema: z.object({
+      hierarchy: z.number().min(0).max(10),
+      clarity:   z.number().min(0).max(10),
+      craft:     z.number().min(0).max(10),
+      findings:  z.array(Finding),
+    }),
+    createPrompt: ({ run }) => renderCritiquePrompt(run.input),
+  })
+  .generateScore(({ results }) => {
+    const { hierarchy, clarity, craft } = results.analyzeStepResult
+    return Math.round(((hierarchy + clarity + craft) / 30) * 100)
+  })
+  .generateReason(({ results }) => summariseFindings(results.analyzeStepResult.findings))
+```
+
+The rubric itself — what the three axes mean, and the severity scale — is in
+[06 — Critique & Quality](06-critique-and-quality.md) and in the
+`component-critique` skill. It is written once and used by the scorer, by the
+studio's display, and by anyone reviewing this repo in Claude Code.
+
+## Model assignment
+
+Per-agent, in config, never hardcoded in a step.
+
+| Agent | Model class | Why |
+| --- | --- | --- |
+| `charterAgent` | Most capable | Runs once per project, defines everything downstream. The wrong economy to make |
+| `behaviourAgent` | Mid | Constrained mapping problem over a known behaviour catalogue |
+| `primitiveAgent` | Most capable | Writing correct stateful, accessible code |
+| `stylistAgent` | Mid | Constrained by the token list; the schema does most of the work |
+| `criticAgent` | Most capable | Judgement is the whole job |
+| `scribeAgent` | Cheap | Prose from structured input |
+
+## Observability
+
+Mastra Studio at `:4111` during development gives the workflow graph, per-step
+inputs and outputs, and time-travel replay of a suspended run. That last one is
+how you debug a decision point without re-running six model calls to get back to
+it. In production, runs and scores are queried from storage.

@@ -1,0 +1,23 @@
+# Architecture Decision Records
+
+Each record states the context, the decision, the alternatives that were
+genuinely considered, and the consequences — including the bad ones. A record
+that lists no downside has not been thought about hard enough.
+
+Format: a trimmed [MADR](https://adr.github.io/madr/). Records are immutable
+once accepted; a changed mind produces a new record that supersedes the old one.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-ui-sdk-as-component-substrate.md) | UI SDK as the component substrate | Accepted |
+| [0003](0003-mastra-for-orchestration.md) | Mastra for agent orchestration | Accepted |
+| [0004](0004-react-first-export.md) | React-first multi-framework export, gated by capability probes | Accepted |
+| [0005](0005-human-in-the-loop-via-workflow-suspend.md) | Human-in-the-loop via durable workflow suspension | Accepted |
+| [0006](0006-tokens-as-compiled-artifact.md) | Design tokens are compiled, never hand-written | Accepted |
+| [0007](0007-sandboxed-preview.md) | Generated code renders in a separate-origin sandbox | Accepted |
+| [0008](0008-two-tier-critique.md) | Two-tier critique: deterministic gate, then LLM judge | Accepted |
+| [0009](0009-two-services-not-one.md) | Two services — studio and engine — not one Next.js app | Accepted |
+| [0010](0010-output-is-a-publishable-package.md) | Output is a standalone publishable package with no Atelier dependency | Accepted |
+| [0011](0011-bounded-refinement-loop.md) | The refinement loop is bounded and admits defeat | Accepted |
+| [0012](0012-oklch-colour-model.md) | Palettes are authored and stored in OKLCH | Accepted |

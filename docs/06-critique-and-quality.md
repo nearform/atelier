@@ -1,0 +1,190 @@
+# 06 — Critique & Quality
+
+Generated design is only as good as the thing judging it. Atelier judges in two
+tiers, and the split is the whole design.
+
+```
+  variant
+     │
+     ▼
+┌─────────────────────────────────────────────────────────────┐
+│ TIER 1 · DETERMINISTIC         no model · milliseconds      │
+│                                                             │
+│  contrast arithmetic · token escapes · target size ·        │
+│  ARIA conformance · focus order · reduced-motion ·          │
+│  charter scale conformance · typecheck · lint               │
+│                                                             │
+│  Verdict: PASS or FAIL. Not an opinion. Not negotiable.     │
+│  A P0 here never reaches the user.                          │
+└─────────────────────────────────────────────────────────────┘
+     │ survivors only
+     ▼
+┌─────────────────────────────────────────────────────────────┐
+│ TIER 2 · JUDGEMENT             criticAgent · seconds        │
+│                                                             │
+│  Hierarchy · Clarity · Craft, each 0–10                     │
+│  Findings with severity P0–P3                               │
+│                                                             │
+│  Verdict: advisory. Drives recommendation and refine loop.  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Nothing a machine can decide is given to a model.** Contrast is arithmetic. A
+literal value in CSS is a parse. Target size is a measurement. Running those
+through a language model makes them slower, more expensive, and wrong sometimes
+— and an LLM will cheerfully be argued out of a verdict that a function will not.
+
+**Nothing a machine cannot decide is pretended to be deterministic.** Whether a
+card's hierarchy reads correctly is judgement. A rule that claims to measure it
+produces components that pass every check and still look wrong.
+
+> The two-tier split, and the Hierarchy / Clarity / Craft framing, follow
+> [Impeccable](https://impeccable.style/) by Paul Bakaus, which separates source
+> checks, browser checks and design review in the same way. Credit where it is
+> due; the adaptation to a token-governed system is ours.
+
+## Tier 1 — the deterministic checks
+
+In `packages/critic`. Run on source and on the rendered preview. Each returns a
+finding with a severity and, where possible, a fix.
+
+### Source checks — parse the emitted files
+
+| Check | Fails when | Sev |
+| --- | --- | --- |
+| `token-escape` | A literal colour, size, radius or duration appears in component CSS | P0 |
+| `token-tier` | Component CSS references a tier-1 primitive token directly | P0 |
+| `token-chain` | A tier-3 token resolves to nothing, or to a missing tier-2 token | P0 |
+| `scale-conformance` | A value is off the charter's type, space or radius scale | P1 |
+| `unit-policy` | A unit outside `constraints.allowedUnits` is used | P1 |
+| `typecheck` | `tsc --noEmit` fails on the generated component | P0 |
+| `no-atelier-import` | Output imports an `@atelier/*` package | P0 |
+
+### Rendered checks — measure the real DOM
+
+| Check | Fails when | Sev |
+| --- | --- | --- |
+| `contrast` | A text pair is below the charter's ratio, measured against the **real** computed background | P0 |
+| `aria-conformance` | axe-core violation, or the claimed ARIA pattern's required attributes are absent | P0 |
+| `target-size` | An interactive target is below `constraints.targetSize.min` | P0 |
+| `focus-visible` | No visible focus indicator, or it is indistinguishable from hover | P0 |
+| `focus-order` | Tab order does not follow visual order | P1 |
+| `reduced-motion` | Animation still runs under `prefers-reduced-motion: reduce` | P1 |
+| `content-visible` | An element sits at `opacity: 0` with no animation having run | P1 |
+| `overflow` | Content clips or overlaps at 320px, 768px and 1440px | P1 |
+| `rtl` | Layout breaks under `dir="rtl"` | P2 |
+
+Contrast is computed against the actual rendered background, not the token the
+CSS names. Grey text that *should* sit on white but sits on a tinted surface is
+the single most common real contrast failure, and only measurement catches it.
+
+### The P0 gate
+
+A variant with an unrepaired P0 is **never shown to the user**. The step
+attempts one deterministic repair — raise a lightness step, swap a semantic
+token, add the missing attribute — re-checks, and drops the variant if it still
+fails.
+
+This is why `chooseVariant` sometimes shows two options instead of three. Two
+real options beat three where one is broken, and showing a user something
+inaccessible and asking them to judge it wastes their attention on a question
+the machine already answered.
+
+## Tier 2 — the rubric
+
+Three axes, 0–10, judged on the rendered component across its state matrix.
+
+### Hierarchy — *does my eye go to the right place?*
+
+What is scored: whether the primary action is visually primary; whether heading
+and body differ on at least two of size, weight and colour; whether grouping
+reflects relationship, with tighter space inside a group than between groups;
+whether emphasis is spent on what matters.
+
+| | |
+| --- | --- |
+| **9–10** | One obvious entry point. Grouping is unambiguous. Nothing competes |
+| **7–8** | Reads correctly; one element slightly over- or under-weighted |
+| **5–6** | Flat. Everything the same weight, or two things competing for primary |
+| **0–4** | Actively misleading. The eye goes to the wrong thing first |
+
+### Clarity — *do I know what this is and what it will do?*
+
+Labels say what happens; states are distinguishable without colour alone;
+disabled reads as disabled and not as low-contrast enabled; loading, empty and
+error are designed rather than defaulted; nothing is ambiguous at a glance.
+
+| | |
+| --- | --- |
+| **9–10** | Every state unmistakable. No label needs a second read |
+| **7–8** | Clear; one state under-designed, typically empty or loading |
+| **5–6** | A state is ambiguous, or a label is vague ("Submit", "OK") |
+| **0–4** | A user could take the wrong action |
+
+### Craft — *does this look made rather than generated?*
+
+Optical alignment, not just mathematical; spacing on the charter's rhythm; a
+deliberate shape language; restrained elevation; motion that settles rather than
+performs; density consistent with the rest of the system.
+
+| | |
+| --- | --- |
+| **9–10** | Considered. Details hold up under zoom |
+| **7–8** | Solid. A detail or two off the scale |
+| **5–6** | Generic. Technically fine, visually default |
+| **0–4** | Off-system. Arbitrary values, mismatched radii, stock shadows |
+
+`constraints.qualityFloor` in the charter sets the minimum on each axis for
+auto-acceptance. Default 7. Below it, the refine loop runs.
+
+## Severity scale
+
+| | Meaning | Effect |
+| --- | --- | --- |
+| **P0** | Broken. Inaccessible, unusable, or violates a charter constraint | Blocks. Never shown, never accepted |
+| **P1** | Wrong. Violates the charter's intent or a quality rule | Shown. Blocks auto-accept, user may override |
+| **P2** | Off. Inconsistent with the system but defensible | Shown as advisory |
+| **P3** | Polish. Worth noting, not worth blocking | Listed in `meta.json` |
+
+Every finding carries a location, the rule, what was observed, and a concrete
+fix. `"The spacing feels off"` is not a finding. `"P2 · option row height 32px;
+charter density specifies 36px for list rows; set --at-combobox-row-height to
+var(--at-size-9)"` is.
+
+## Anti-patterns the critic looks for
+
+Not style policing — each is a specific, recognisable way generated UI goes
+wrong. The full catalogue is in the `component-critique` skill.
+
+**Shape and surface.** Cards nested inside cards. A hairline border *and* a
+wide soft shadow on the same edge — choose one. Radii that do not scale with the
+element. Decorative glassmorphism. Glow borders.
+
+**Colour.** Grey text on a coloured background. Gradient text. Radial glow
+halos. Untinted pure-grey neutrals beside a saturated brand colour. Colour as
+the only carrier of meaning.
+
+**Type.** A single line-height applied to everything. Body text under 16px.
+Measure beyond 75ch. All-caps paragraphs. Justified text. Letter-spacing
+loosened on body copy. Headings and body that differ only in size.
+
+**Spacing.** Identical gaps everywhere, so grouping carries no information. More
+space below a heading than above it. Padding so tight the control looks clipped.
+Text touching the viewport edge.
+
+**Motion.** Bounce or elastic easing on a routine action. Pulsing dots that
+signal nothing. Blinking cursors where nobody types. Auto-scrolling marquees
+with no pause. Entrance animations that leave content invisible on failure.
+
+**Structure.** A settings dialog that should be a page. Every state rendered the
+same way. Disabled styled as merely faint.
+
+## What the critic is not told
+
+The `criticAgent` receives the rendered variant, the charter, and the state
+matrix. It does **not** receive the variant's label, the brief, the
+recommendation, or which agent produced it.
+
+A judge that knows the system's preferred answer confirms it. This matters more
+than any single rule in the rubric, because a critic that agrees with the
+generator is an expensive way of producing no signal at all.
