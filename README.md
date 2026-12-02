@@ -124,8 +124,12 @@ atelier specimen charter.json --out specimen.html
 ```bash
 atelier component charter.json "Button: primary, secondary, ghost, danger"
 # plan → emit → static → typecheck → rendered → write
-# 24 stories × 2 schemes · 0 findings
+# 20 stories × 2 schemes · 0 findings
 ```
+
+Five components generate clean today — **Button, Switch, Checkbox, Input,
+Tabs** — covering the three compositions a design system needs: one element,
+a fixed inner structure, and parts the consumer arranges.
 
 | Package | What it does | Tests |
 | --- | --- | --- |

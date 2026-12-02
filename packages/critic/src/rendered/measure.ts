@@ -95,6 +95,10 @@ export const MEASURE_SOURCE = String.raw`
         text: s.color,
         background: bg,
         contrast: ratio(s.color, bg),
+        // A switch track and an unchecked checkbox render no text at all.
+        // Measuring "text contrast" on them compares an inherited colour that
+        // nothing paints against a background — a number with no meaning.
+        hasText: (el.textContent ?? '').trim().length > 0,
         fontSizePx: parseFloat(s.fontSize),
         opacity: parseFloat(s.opacity),
         visibility: s.visibility,

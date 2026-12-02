@@ -42,6 +42,37 @@ export type StateCase = {
   note?: string
 }
 
+/**
+ * How a component is put together.
+ *
+ *  single    one element. The wrapper adds a class and a variant. (Button)
+ *  composed  a fixed inner structure the wrapper renders itself, because
+ *            there is only one correct arrangement. (Switch + SwitchThumb)
+ *  compound  several parts the consumer arranges. We export a styled wrapper
+ *            per part and let them compose. (Tabs: List / Tab / Panel)
+ *
+ * Getting this wrong is not cosmetic: rendering a compound component's parts
+ * for the consumer takes away the arrangement that is the whole point of it,
+ * and exposing a composed component's parts invites arrangements that break
+ * its ARIA relationships.
+ */
+export type Composition = 'single' | 'composed' | 'compound'
+
+export type ComponentPart = {
+  /** The export to import from the UI SDK adapter: 'SwitchThumb'. */
+  source: string
+  /** What we export: usually the same name. */
+  as: string
+  /** The CSS class this part carries: 'at-switch-thumb'. */
+  className: string
+  /** For `composed`: render it inside the root automatically. */
+  nested?: boolean
+  /** Fixed children, for parts that need content (an indicator glyph). */
+  children?: string
+  /** Where the variant attribute goes. Only the root, normally. */
+  carriesVariant?: boolean
+}
+
 export type ComponentPlan = {
   /** kebab-case: 'button', 'combobox'. */
   name: string
@@ -64,6 +95,23 @@ export type ComponentPlan = {
 
   /** The WAI-ARIA pattern the component claims. Checked, not decorative. */
   ariaPattern: string
+
+  composition: Composition
+  /** The root is first. */
+  parts: ComponentPart[]
+
+  /**
+   * The JSX each story renders, as a template.
+   *
+   * Placeholders: `__VARIANT__` for the variant name, `__PROPS__` for the
+   * state's props. A template rather than a function because a plan is DATA —
+   * it crosses the boundary between whatever decided the design and the
+   * emitters, and an agent has to be able to produce one.
+   */
+  storyTemplate: string
+
+  /** The selector the rendered checks measure. Usually the root's class. */
+  checkSelector?: string
 
   tokens: Tier3Token[]
   variants: Variant[]

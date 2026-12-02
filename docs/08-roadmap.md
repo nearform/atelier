@@ -95,6 +95,58 @@ rendered  24 stories × 2 schemes · 0 finding(s)
 Nothing reaches the output directory until every gate passes; the pass stages
 into a temp directory and moves only on success.
 
+### Five components, and what adding them taught
+
+Button alone did not prove the pipeline generalised, so the catalogue and the
+recipes now cover **Button, Switch, Checkbox, Input and Tabs** — chosen to
+exercise three different compositions:
+
+| Composition | Meaning | Components |
+| --- | --- | --- |
+| `single` | One element; the wrapper adds a class and a variant | Button, Input |
+| `composed` | A fixed inner structure the wrapper renders itself | Switch, Checkbox |
+| `compound` | Parts the consumer arranges; we export a styled wrapper each | Tabs |
+
+Getting that distinction wrong is not cosmetic. Rendering a compound
+component's parts takes away the arrangement that is the whole point of it;
+exposing a composed component's parts invites arrangements that break its ARIA.
+
+**The semantic layer had real gaps**, and only a second and third component
+exposed them. A switch track and a checkbox box needed a *neutral fill* — not a
+surface, which is a background, and not a border, which is an edge — and needed
+control *dimensions*, which are not the same as gaps. Reaching into
+`--at-neutral-7` or `--at-space-6` for those is a tier-1 escape, and the check
+said so, seven times. The charter now emits `--at-fill`, `--at-fill-hover`,
+`--at-fill-subtle`, `--at-control-sm|md|lg` and `--at-inset-hairline`, and
+`--at-fill` is contrast-verified against the surface like any other UI colour.
+
+### Four more bugs, all caught by a gate
+
+- **`children` is not plain `ReactNode`.** UI SDK parts accept a render prop:
+  `ReactNode | ((state) => ReactNode)`. A wrapper that composes a fixed inner
+  structure cannot honour that, so it now narrows `children` explicitly rather
+  than pretending to accept both. The typecheck gate caught it.
+- **A hard-coded prop in a story template collided with a state's own.** Tabs
+  set `defaultValue` in both, which is a duplicate JSX attribute and a compile
+  error. States own their props now.
+- **The contrast check measured text on elements that have no text.** A switch
+  track and an unchecked checkbox render none, so it was comparing an inherited
+  colour nothing paints against a background — twelve confident false P0s. It
+  now skips elements with no text of their own.
+- **The harness left the mouse where the last story put it.** A `focus-visible`
+  story measured straight after a `hover` one was quietly measuring both. The
+  pointer is parked away before every story.
+
+And one that was my plumbing rather than the design: `checkSelector` existed in
+the plan but was never passed to the rendered check, so Tabs was measured on its
+*container* — where hover and focus genuinely do look identical. The check was
+right; it was pointed at the wrong element.
+
+**The checked Checkbox had no checkmark.** It was a blue box: state carried by
+colour alone, which fails in greyscale and for colour-blind users, and which is
+in our own anti-pattern catalogue. No automated check caught it — looking at the
+gallery did. The indicator now carries a glyph.
+
 ### What M2 does not have
 
 **No agents.** This environment has no model API key, so `selectorAgent`,
@@ -112,11 +164,11 @@ That choice has a real benefit beyond this constraint: the pipeline, the
 emitters and every check are exercised on every commit with no model call,
 which is the rule docs/07 sets out anyway.
 
-**One recipe.** The catalogue knows button, switch and checkbox; the
-deterministic planner only has a styling recipe for Button. The planner says so
-and refuses rather than emitting something wrong. The bespoke path — proven to
-work by hand in M0 — has no deterministic planner at all, for the same reason:
-it cannot invent a state machine.
+**Five recipes, not sixty.** The catalogue and recipes cover Button, Switch,
+Checkbox, Input and Tabs. For anything else the planner refuses and says why,
+rather than emitting something wrong. The bespoke path — proven to work by hand
+in M0 — has no deterministic planner at all, for the same reason: it cannot
+invent a state machine.
 
 ### What M2 got wrong first
 

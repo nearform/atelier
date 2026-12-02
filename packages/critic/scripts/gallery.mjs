@@ -1,62 +1,81 @@
-/* Verification artifact: bundle the generated component and lay every
-   variant × state out on one page. Not part of the product. */
+/* Verification artifact: bundle every generated component and lay all of its
+   stories out on one page. Not part of the product. */
 import { build } from 'esbuild'
-import { writeFileSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readFileSync, readdirSync, writeFileSync, statSync } from 'node:fs'
+import { resolve, join } from 'node:path'
 
 const root = resolve(process.argv[2])
-const dir = resolve(root, 'src/button')
-const entry = `
-  import { createRoot } from 'react-dom/client'
-  import { stories } from ${JSON.stringify(resolve(dir, 'button.stories.js'))}
-  const grid = document.getElementById('grid')
-  for (const story of stories) {
-    const cell = document.createElement('div'); cell.className = 'cell'
-    const label = document.createElement('div'); label.className = 'label'
-    label.textContent = story.id
-    const host = document.createElement('div')
-    cell.append(label, host); grid.append(cell)
-    createRoot(host).render(story.render())
-  }
-`
+const src = join(root, 'src')
+const components = readdirSync(src).filter((n) => statSync(join(src, n)).isDirectory())
+
+const imports = components
+  .map((c, i) => `import { stories as s${i} } from ${JSON.stringify(join(src, c, `${c}.stories.js`))}`)
+  .join('\n')
+const groups = components.map((c, i) => `{ name: ${JSON.stringify(c)}, stories: s${i} }`).join(', ')
+
 const out = await build({
-  stdin: { contents: entry, resolveDir: dir, loader: 'tsx', sourcefile: 'g.tsx' },
+  stdin: {
+    contents: `
+      import { createRoot } from 'react-dom/client'
+      ${imports}
+      const groups = [${groups}]
+      const page = document.getElementById('page')
+      for (const g of groups) {
+        const h = document.createElement('h2'); h.textContent = g.name; page.append(h)
+        const grid = document.createElement('div'); grid.className = 'grid'; page.append(grid)
+        for (const story of g.stories) {
+          const cell = document.createElement('div'); cell.className = 'cell'
+          const label = document.createElement('div'); label.className = 'label'
+          label.textContent = story.id
+          const host = document.createElement('div'); host.className = 'host'
+          cell.append(label, host); grid.append(cell)
+          createRoot(host).render(story.render())
+        }
+      }
+    `,
+    resolveDir: src, loader: 'tsx', sourcefile: 'gallery.tsx',
+  },
   bundle: true, format: 'iife', jsx: 'automatic', write: false, outdir: 'o',
   platform: 'browser', define: { 'process.env.NODE_ENV': '"production"' },
   nodePaths: [resolve('packages/critic/node_modules')], logLevel: 'silent',
 })
+
 const js = out.outputFiles.find((f) => f.path.endsWith('.js')).text
 const css = out.outputFiles.find((f) => f.path.endsWith('.css'))?.text ?? ''
-const tokens = readFileSync(resolve(root, 'src/tokens.css'), 'utf8')
+const tokens = readFileSync(join(src, 'tokens.css'), 'utf8')
 
-writeFileSync(resolve(root, '../gallery.html'), `<!doctype html>
+writeFileSync(join(root, '..', 'gallery.html'), `<!doctype html>
 <html lang="en" data-scheme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Button — generated</title>
+<title>Northwind — generated components</title>
 <style>${tokens}</style><style>${css}</style>
 <style>
  body{margin:0;padding:32px;background:var(--at-surface);color:var(--at-text);
-   font-family:var(--at-font-body)}
- h1{font-size:var(--at-type-h2);line-height:var(--at-leading-heading);margin:0 0 4px}
- p{color:var(--at-text-muted);margin:0 0 24px}
- #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
+   font-family:var(--at-font-body);line-height:var(--at-leading-body)}
+ h1{font-size:var(--at-type-h1);line-height:var(--at-leading-heading);margin:0 0 4px}
+ h2{font-size:var(--at-type-h3);line-height:var(--at-leading-heading);
+   margin:var(--at-gap-section) 0 var(--at-gap);text-transform:capitalize}
+ .sub{color:var(--at-text-muted);margin:0 0 var(--at-gap-loose);max-width:var(--at-measure)}
+ .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));
    gap:var(--at-gap-loose)}
  .cell{border:1px solid var(--at-border-subtle);border-radius:var(--at-radius-card);
    padding:var(--at-pad-card);display:flex;flex-direction:column;gap:var(--at-gap);
-   align-items:flex-start;background:var(--at-surface-raised)}
+   background:var(--at-surface-raised)}
  .label{font-family:var(--at-font-mono);font-size:var(--at-type-caption);
    color:var(--at-text-muted)}
- button.toggle{margin-bottom:24px;font:inherit;padding:8px 14px;cursor:pointer;
-   border:1px solid var(--at-border-strong);border-radius:var(--at-radius-control);
-   background:var(--at-surface);color:var(--at-text)}
+ .host{display:flex;align-items:flex-start}
+ .toggle{font:inherit;padding:var(--at-pad-control-y) var(--at-pad-control-x);
+   cursor:pointer;border:1px solid var(--at-border-strong);
+   border-radius:var(--at-radius-control);background:var(--at-surface);color:var(--at-text)}
 </style></head><body>
-<h1>Button</h1>
-<p>Generated by <code>atelier component</code>. Every cell is one story the critic rendered and checked.</p>
+<h1>Northwind</h1>
+<p class="sub">Every component generated by <code>atelier component</code>, every story
+the critic rendered and checked. Nothing here was written by hand.</p>
 <button class="toggle" id="t">Dark</button>
-<div id="grid"></div>
+<div id="page"></div>
 <script>${js}</script>
 <script>
  const r=document.documentElement,b=document.getElementById('t')
  b.onclick=()=>{const n=r.dataset.scheme==='dark'?'light':'dark';r.dataset.scheme=n;b.textContent=n==='dark'?'Light':'Dark'}
 </script></body></html>`)
-console.log('wrote out/gallery.html')
+console.log(`wrote gallery.html — ${components.length} components`)

@@ -115,8 +115,10 @@ export function compile(charter: Charter): Compiled {
   // Focus-ring geometry is hairline geometry, like a border width: px is the
   // honest unit. Tokenised so a consumer can theme the ring without reaching
   // into component CSS.
-  tier1['--at-ring-width'] = { css: '2px' }
-  tier1['--at-ring-offset'] = { css: '2px' }
+  // Hairline geometry: the one place px is the honest unit, like a border.
+  tier1['--at-hairline'] = { css: '2px' }
+  tier1['--at-ring-width'] = { css: 'var(--at-hairline)' }
+  tier1['--at-ring-offset'] = { css: 'var(--at-hairline)' }
   const { durations, easing } = charter.motion
   tier1['--at-duration-1'] = { css: `${durations.instant}ms` }
   tier1['--at-duration-2'] = { css: `${durations.fast}ms` }
@@ -168,6 +170,14 @@ export function compile(charter: Charter): Compiled {
 
     '--at-focus-ring-width': 'var(--at-ring-width)',
     '--at-focus-ring-offset': 'var(--at-ring-offset)',
+    '--at-inset-hairline': 'var(--at-hairline)',
+
+    // Control dimensions. Building the switch and checkbox showed that
+    // components need SIZES semantically, not just gaps — reaching into
+    // --at-space-N for a track height is a tier-1 escape.
+    '--at-control-sm': 'var(--at-space-4)',
+    '--at-control-md': 'var(--at-space-6)',
+    '--at-control-lg': 'var(--at-space-8)',
 
     '--at-measure': `${charter.typography.measure.max}ch`,
     '--at-target-min': rem(charter.constraints.targetSize.min),
@@ -204,6 +214,13 @@ export function compile(charter: Charter): Compiled {
       // Alias for the brand, so the common case reads well. Each accent gets
       // its own below: a yellow accent needs ink where a blue one needs white.
       '--at-text-on-accent': 'var(--at-brand-text-on-solid)',
+
+      // Neutral fills: a control that is filled rather than bordered — a
+      // switch track, a slider rail. Distinct from a surface, which is a
+      // background, and from a border, which is an edge.
+      '--at-fill': 'var(--at-neutral-9)',
+      '--at-fill-hover': 'var(--at-neutral-10)',
+      '--at-fill-subtle': 'var(--at-neutral-5)',
 
       '--at-border-subtle': 'var(--at-neutral-6)',
       '--at-border': 'var(--at-neutral-7)',
@@ -254,6 +271,7 @@ export function compile(charter: Charter): Compiled {
 
     const nonText: Array<[string, Oklch, Oklch]> = [
       [`${scheme}: border-strong on surface`, n[7]!, surface],
+      [`${scheme}: fill on surface`, n[8]!, surface],
       [`${scheme}: focus-ring on surface`, brand[8]!, surface],
       [`${scheme}: focus-ring on surface-sunken`, brand[8]!, sunken],
     ]

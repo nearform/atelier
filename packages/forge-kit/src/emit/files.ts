@@ -23,13 +23,19 @@ export function emitTokensCss(plan: ComponentPlan): EmittedFile {
   const lines = plan.tokens.map(
     (t) => `  ${t.name}: ${t.value};${t.note ? ` /* ${t.note} */` : ''}`,
   )
+  // Declared on the root AND on any part that can be rendered outside it, so a
+  // compound component's parts still resolve when the consumer arranges them.
+  const scopes = [
+    `.${plan.parts[0]!.className}`,
+    ...plan.parts.slice(1).filter((p) => !p.nested).map((p) => `.${p.className}`),
+  ]
   return {
     path: `${plan.name}/tokens.css`,
     contents: `${GENERATED(`${plan.displayName} tokens`)}
 
 /* Tier 3 — the override seam. Every value points at a tier-2 semantic token,
    so a consumer themes this component by redefining these and nothing else. */
-.at-${plan.name} {
+${scopes.join(',\n')} {
 ${lines.join('\n')}
 }
 `,
@@ -54,28 +60,66 @@ ${plan.styles.map(rule).join('\n\n')}
 }
 
 export function emitReactAdapter(plan: ComponentPlan): EmittedFile {
-  if (!plan.shipped) throw new Error('bespoke React emitter not implemented in M2')
-  const { reactPackage, reactExport } = plan.shipped
+  if (!plan.shipped) throw new Error('bespoke React emitter not implemented yet')
+  const { reactPackage } = plan.shipped
   const variantUnion = plan.variants.map((v) => `'${v.name}'`).join(' | ')
   const defaultVariant = plan.variants[0]!.name
+  const root = plan.parts[0]!
+  const nested = plan.parts.filter((p) => p.nested)
+  const standalone = plan.parts.filter((p) => !p.nested && p !== root)
 
-  return {
-    path: `${plan.name}/react.tsx`,
-    contents: `${GENERATED(`${plan.displayName} — React`)}
+  const imports = plan.parts.map((p) => `${p.source} as Base${p.source}`).join(', ')
 
-import type { ComponentProps } from 'react'
-import { ${reactExport} as Base } from '${reactPackage}'
-import './${plan.name}.css'
+  const wrapper = (
+    part: typeof root,
+    options: { variant: boolean; children?: string },
+  ) => {
+    const name = part.as
+    const extra = options.variant
+      ? `\n  /** Visual emphasis. Does not change behaviour. */\n  variant?: ${plan.displayName}Variant`
+      : ''
+    const destructure = options.variant
+      ? `{ variant = '${defaultVariant}', className, children, ...props }`
+      : '{ className, children, ...props }'
+    const variantAttr = options.variant ? '\n      data-variant={variant}' : ''
+    const body = options.children
+      ? `\n      {children ?? ${options.children}}`
+      : '\n      {children}'
 
-export type ${plan.displayName}Variant = ${variantUnion}
+    return `export type ${name}Props =
+  Omit<ComponentProps<typeof Base${part.source}>, 'children'> & {
+  children?: ReactNode${extra}
+}
 
-/*
- * Derived from the component, never from a named props type. UI SDK names
- * those inconsistently — Button exports \`ButtonProps\`, Switch exports
- * \`SwitchOptions\`, and Checkbox exports none at all — so importing a name
- * works for one component and breaks the next.
- */
-export type ${plan.displayName}Props = ComponentProps<typeof Base> & {
+export function ${name}(${destructure}: ${name}Props) {
+  return (
+    <Base${part.source}
+      {...props}${variantAttr}
+      className={['${part.className}', className].filter(Boolean).join(' ')}
+    >${body}
+    </Base${part.source}>
+  )
+}`
+  }
+
+  const rootBody =
+    plan.composition === 'composed'
+      ? `\n      {children}${nested
+          .map(
+            (p) =>
+              `\n      <Base${p.source} className="${p.className}">${
+                p.children ?? ''
+              }</Base${p.source}>`,
+          )
+          .join('')}`
+      : '\n      {children}'
+
+  // UI SDK parts accept a render-prop child — `ReactNode | ((state) => ReactNode)`.
+  // A wrapper that composes a fixed inner structure cannot honour that form, so
+  // it narrows `children` to ReactNode rather than pretending to accept both.
+  const rootComponent = `export type ${plan.displayName}Props =
+  Omit<ComponentProps<typeof Base${root.source}>, 'children'> & {
+  children?: ReactNode
   /** Visual emphasis. Does not change behaviour. */
   variant?: ${plan.displayName}Variant
 }
@@ -90,36 +134,76 @@ export type ${plan.displayName}Props = ComponentProps<typeof Base> & {
 export function ${plan.displayName}({
   variant = '${defaultVariant}',
   className,
+  children,
   ...props
 }: ${plan.displayName}Props) {
   return (
-    <Base
+    <Base${root.source}
       {...props}
       data-variant={variant}
-      className={['at-${plan.name}', className].filter(Boolean).join(' ')}
-    />
+      className={['${root.className}', className].filter(Boolean).join(' ')}
+    >${rootBody}
+    </Base${root.source}>
   )
-}
+}`
+
+  const parts = standalone.map((p) => wrapper(p, { variant: false, children: p.children }))
+
+  return {
+    path: `${plan.name}/react.tsx`,
+    contents: `${GENERATED(`${plan.displayName} — React`)}
+
+import type { ComponentProps, ReactNode } from 'react'
+import { ${imports} } from '${reactPackage}'
+import './${plan.name}.css'
+
+export type ${plan.displayName}Variant = ${variantUnion}
+
+/*
+ * Props are derived from each component, never from a named props type. UI SDK
+ * names those inconsistently — Button exports \`ButtonProps\`, Switch exports
+ * \`SwitchOptions\`, Checkbox exports none at all — so importing a name works
+ * for one component and breaks the next.
+ */
+
+${rootComponent}${parts.length ? `\n\n${parts.join('\n\n')}` : ''}
 `,
   }
 }
 
 export function emitStories(plan: ComponentPlan): EmittedFile {
-  const label = plan.displayName
+  // Only import the parts the template actually mentions, so a compound
+  // component's unused parts do not show up as dead imports.
+  const used = plan.parts.filter((p) =>
+    new RegExp(`<${p.as}[\\s/>]`).test(plan.storyTemplate),
+  )
+  const imported = (used.length ? used : [plan.parts[0]!]).map((p) => p.as)
+
+  const propsText = (state: ComponentPlan['states'][number]) =>
+    Object.entries(state.props ?? {})
+      .map(([key, value]) =>
+        typeof value === 'boolean'
+          ? value
+            ? ` ${key}`
+            : ''
+          : ` ${key}={${JSON.stringify(value)}}`,
+      )
+      .join('')
+
   const stories = plan.variants
     .flatMap((variant) =>
       plan.states.map((state) => {
-        const props = Object.entries(state.props ?? {})
-          .map(([k, v]) =>
-            typeof v === 'boolean' ? (v ? ` ${k}` : '') : ` ${k}={${JSON.stringify(v)}}`,
-          )
-          .join('')
+        const jsx = plan.storyTemplate
+          .replaceAll('__VARIANT__', variant.name)
+          .replaceAll('__PROPS__', propsText(state))
         return `  {
     id: '${variant.name}--${state.name}',
     variant: '${variant.name}' as const,
     state: '${state.name}',
     pseudo: ${state.pseudo ? `'${state.pseudo}' as const` : 'undefined'},
-    render: () => <${label} variant="${variant.name}"${props}>${label}</${label}>,
+    render: () => (
+      ${jsx.split('\n').join('\n      ')}
+    ),
   },`
       }),
     )
@@ -129,7 +213,7 @@ export function emitStories(plan: ComponentPlan): EmittedFile {
     path: `${plan.name}/${plan.name}.stories.tsx`,
     contents: `${GENERATED(`${plan.displayName} stories`)}
 
-import { ${label} } from './react.js'
+import { ${imported.join(', ')} } from './react.js'
 
 /**
  * One story per variant × state. The critic renders every one of these and

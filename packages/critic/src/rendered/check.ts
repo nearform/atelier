@@ -28,6 +28,12 @@ export type RenderedCheckOptions = {
   /** Directory holding the emitted component (react.tsx, *.css, stories). */
   componentDir: string
   componentName: string
+  /**
+   * What to measure. For a compound component the root is only a container —
+   * measuring it reports that hover and focus look identical, because on the
+   * container they do. Defaults to the root's class.
+   */
+  selector?: string
   /** Compiled charter tokens, injected as a stylesheet. */
   tokensCss: string
   stories: StorySpec[]
@@ -44,6 +50,7 @@ type Inspection = {
   text: string
   background: string
   contrast: number
+  hasText: boolean
   fontSizePx: number
   opacity: number
   visibility: string
@@ -136,7 +143,7 @@ async function inspect(page: Page, selector: string): Promise<Inspection | null>
 export async function checkRendered(opts: RenderedCheckOptions): Promise<Finding[]> {
   const findings: Finding[] = []
   const schemes = opts.schemes ?? ['light', 'dark']
-  const selector = `.at-${opts.componentName}`
+  const selector = opts.selector ?? `.at-${opts.componentName}`
 
   let bundle: { js: string; css: string }
   try {
@@ -180,6 +187,11 @@ export async function checkRendered(opts: RenderedCheckOptions): Promise<Finding
           (id) => (window as never as { __render: (s: string) => void }).__render(id),
           story.id,
         )
+        // Park the pointer away from the component first: Playwright keeps the
+        // mouse where the last story left it, so a 'focus-visible' story
+        // measured straight after a 'hover' one is quietly measuring both.
+        await page.mouse.move(0, 0)
+
         const target = page.locator(selector).first()
         if ((await target.count()) === 0) {
           findings.push({
@@ -226,7 +238,7 @@ export async function checkRendered(opts: RenderedCheckOptions): Promise<Finding
         // --- contrast ----------------------------------------------------
         // Disabled controls are exempt from AA by WCAG 1.4.3, and styling them
         // to pass makes them look enabled — the opposite of the intent.
-        const exempt = seen.disabled || seen.ariaDisabled === 'true'
+        const exempt = seen.disabled || seen.ariaDisabled === 'true' || !seen.hasText
         if (!exempt) {
           const large = seen.fontSizePx >= 24 || seen.fontSizePx >= 18.66
           const required = large ? opts.constraints.largeText : opts.constraints.normalText

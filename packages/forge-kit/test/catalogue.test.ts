@@ -32,14 +32,22 @@ describe.runIf(installed)('catalogue matches the installed @ui-sdk', () => {
     },
   )
 
-  test.each(CATALOGUE.map((e) => [e.name, e.reactExport] as const))(
-    '%s declares its React export %s',
-    (name, exportName) => {
+  test.each(CATALOGUE.map((e) => [e.name, e.parts.map((p) => p.source)] as const))(
+    '%s exports every part the emitter imports: %s',
+    (name, sources) => {
       const dts = readFileSync(new URL(`react/dist/${name}.d.ts`, uiSdkRoot), 'utf8')
-      expect(dts).toContain(`declare function ${exportName}`)
-      // Deliberately NOT asserting a `${exportName}Props` type: UI SDK names
-      // those inconsistently, which is exactly why the emitter derives props
-      // with ComponentProps<typeof Base> instead of importing a name.
+      // What we actually depend on is that each part is EXPORTED. How it is
+      // declared is the library's business — Button is a function, Tabs is a
+      // const, and asserting one shape breaks on the next component.
+      const exported = dts.match(/export \{[^}]*\}/g)?.join(' ') ?? ''
+      for (const source of sources) {
+        expect(exported, `${name} should export ${source}`).toMatch(
+          new RegExp(`\\b${source}\\b`),
+        )
+      }
+      // Deliberately NOT asserting a `<Name>Props` type: UI SDK names those
+      // inconsistently, which is why the emitter derives props with
+      // ComponentProps<typeof Base> instead of importing a name.
     },
   )
 })

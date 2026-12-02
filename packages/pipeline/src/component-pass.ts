@@ -9,7 +9,8 @@
  */
 import { execFileSync } from 'node:child_process'
 import {
-  mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync,
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
@@ -28,6 +29,25 @@ const require_ = createRequire(import.meta.url)
 /** A node_modules that actually has react and @ui-sdk, for the check steps. */
 function toolingModules(): string {
   return resolve(require_.resolve('@atelier/critic/package.json'), '..', 'node_modules')
+}
+
+/** Components already in the output package, plus the one being generated. */
+function existingComponents(outDir: string, adding: string): string[] {
+  const manifest = join(resolve(outDir), 'package.json')
+  const found = new Set<string>([adding])
+  if (existsSync(manifest)) {
+    try {
+      const parsed = JSON.parse(readFileSync(manifest, 'utf8')) as {
+        exports?: Record<string, unknown>
+      }
+      for (const key of Object.keys(parsed.exports ?? {})) {
+        if (key.startsWith('./') && !key.endsWith('.css')) found.add(key.slice(2))
+      }
+    } catch {
+      /* an unreadable manifest is replaced, not merged */
+    }
+  }
+  return [...found].sort()
 }
 
 function writeAll(root: string, files: Array<{ path: string; contents: string }>): string[] {
@@ -196,11 +216,15 @@ async function runComponentInternal(
       generatedAt: new Date().toISOString(),
     }).map((f) => ({ path: join('src', f.path), contents: f.contents }))
 
+    // A design system is more than one component, so the scaffold is merged
+    // with what is already in the output rather than replacing it. Writing a
+    // package.json that drops the components generated five minutes ago is a
+    // quiet, infuriating kind of data loss.
     const packageFiles = emitPackage({
       packageName: opts.packageName,
       systemName: charter.name,
       uiSdkVersion: '0.1.0-beta.23',
-      components: [plan.name],
+      components: existingComponents(opts.outDir, plan.name),
     })
 
     const allFiles = [
@@ -243,6 +267,7 @@ async function runComponentInternal(
       const rendered = await checkRendered({
         componentDir: join(stage, 'src', plan.name),
         componentName: plan.name,
+        selector: plan.checkSelector,
         tokensCss: emitCss(compiled),
         stories,
         constraints: {
