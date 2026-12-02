@@ -1,8 +1,0 @@
-.button {
-  background: #5b5bd6;
-  color: var(--at-neutral-1);
-  border-radius: 10px;
-  padding: 9px 14px;
-  transition: background 200ms ease;
-  box-shadow: 0 2px 8px var(--at-shadow-colour);
-}

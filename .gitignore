@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .mastra/
+out/
 *.db
 *.db-shm
 *.db-wal
