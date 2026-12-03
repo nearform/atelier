@@ -68,10 +68,10 @@ importers:
         version: link:../../packages/preview
       '@mastra/core':
         specifier: ^1.86.0
-        version: 1.86.0(zod@4.6.7)
+        version: 1.86.0(rxjs@7.8.2)(zod@4.6.7)
       '@mastra/libsql':
         specifier: ^1.32.0
-        version: 1.32.0(@mastra/core@1.86.0(zod@4.6.7))
+        version: 1.32.0(@mastra/core@1.86.0(rxjs@7.8.2)(zod@4.6.7))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -132,12 +132,18 @@ importers:
         specifier: ^8.5.34
         version: 8.5.34
     devDependencies:
+      '@angular/core':
+        specifier: ^21.0.0
+        version: 21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2)
       '@solidjs/web':
         specifier: ^2.0.0
         version: 2.0.4(solid-js@2.0.4)
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
+      '@ui-sdk/angular':
+        specifier: 0.1.0-beta.23
+        version: 0.1.0-beta.23(@angular/core@21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2))(@ui-sdk/core@0.1.0-beta.23)
       '@ui-sdk/core':
         specifier: 0.1.0-beta.23
         version: 0.1.0-beta.23
@@ -2727,7 +2733,7 @@ snapshots:
     dependencies:
       '@lukeed/csprng': 1.1.0
 
-  '@mastra/core@1.86.0(zod@4.6.7)':
+  '@mastra/core@1.86.0(rxjs@7.8.2)(zod@4.6.7)':
     dependencies:
       '@a2a-js/sdk-v0_3': '@a2a-js/sdk@0.3.14'
       '@a2a-js/sdk-v1': '@a2a-js/sdk@1.0.1'
@@ -2754,7 +2760,7 @@ snapshots:
       p-map: 7.1.1
       p-retry: 7.1.1
       picomatch: 4.0.7
-      posthog-node: 5.74.0
+      posthog-node: 5.74.0(rxjs@7.8.2)
       re2js: 2.10.0
       ws: 8.23.1
       xxhash-wasm: 1.1.0
@@ -2781,10 +2787,10 @@ snapshots:
       - zod-openapi
       - zod-to-json-schema
 
-  '@mastra/libsql@1.32.0(@mastra/core@1.86.0(zod@4.6.7))':
+  '@mastra/libsql@1.32.0(@mastra/core@1.86.0(rxjs@7.8.2)(zod@4.6.7))':
     dependencies:
       '@libsql/client': 0.18.0
-      '@mastra/core': 1.86.0(zod@4.6.7)
+      '@mastra/core': 1.86.0(rxjs@7.8.2)(zod@4.6.7)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -3777,9 +3783,11 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  posthog-node@5.74.0:
+  posthog-node@5.74.0(rxjs@7.8.2):
     dependencies:
       '@posthog/core': 1.69.7
+    optionalDependencies:
+      rxjs: 7.8.2
 
   pretty-ms@9.3.1:
     dependencies:

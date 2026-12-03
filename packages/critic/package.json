@@ -31,6 +31,8 @@
     "@ui-sdk/solid": "0.1.0-beta.23",
     "@ui-sdk/svelte": "0.1.0-beta.23",
     "solid-js": "^2.0.0",
-    "svelte": "^5.33.0"
+    "svelte": "^5.33.0",
+    "@angular/core": "^21.0.0",
+    "@ui-sdk/angular": "0.1.0-beta.23"
   }
 }

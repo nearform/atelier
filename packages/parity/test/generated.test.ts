@@ -29,6 +29,8 @@ type Case = {
   brief: string
   name: string
   markup: Record<GeneratedFramework, string>
+  /** Angular needs every directive its template uses in `imports`. */
+  angularImports: string
 }
 
 const CASES: Case[] = [
@@ -40,7 +42,10 @@ const CASES: Case[] = [
       vue: "h(C.Button, { variant: 'primary' }, () => 'Press me')",
       solid: "createComponent(C.Button, { variant: 'primary', children: 'Press me' })",
       svelte: '<C.Button variant="primary">Press me</C.Button>',
+      // Ours and the primitive's, side by side on the host.
+      angular: '<button uiButton atButton variant="primary">Press me</button>',
     },
+    angularImports: 'C.Button, U.Button',
   },
   {
     // The one with decorative markup: a checkmark that is `aria-hidden`, so
@@ -52,7 +57,10 @@ const CASES: Case[] = [
       vue: "h(C.Checkbox, { 'aria-label': 'Accept', defaultChecked: true })",
       solid: "createComponent(C.Checkbox, { 'aria-label': 'Accept', defaultChecked: true })",
       svelte: '<C.Checkbox aria-label="Accept" defaultChecked />',
+      angular:
+        '<button uiCheckbox atCheckbox aria-label="Accept" [defaultChecked]="true"></button>',
     },
+    angularImports: 'C.Checkbox, U.Checkbox',
   },
   {
     // The compound case: parts the consumer arranges, with required props.
@@ -85,11 +93,23 @@ const CASES: Case[] = [
         '<C.TabsTab value="b">Activity</C.TabsTab></C.TabsList>' +
         '<C.TabsPanel value="a">A panel</C.TabsPanel>' +
         '<C.TabsPanel value="b">B panel</C.TabsPanel></C.Tabs>',
+      angular:
+        '<div uiTabs atTabs value="a">' +
+        '<div uiTabsList atTabsList>' +
+        '<button uiTabsTab atTabsTab value="a">Overview</button>' +
+        '<button uiTabsTab atTabsTab value="b">Activity</button>' +
+        '</div>' +
+        '<div uiTabsPanel atTabsPanel value="a">A panel</div>' +
+        '<div uiTabsPanel atTabsPanel value="b">B panel</div>' +
+        '</div>',
     },
+    angularImports:
+      'C.Tabs, C.TabsList, C.TabsTab, C.TabsPanel, ' +
+      'U.Tabs, U.TabsList, U.TabsTab, U.TabsPanel',
   },
 ]
 
-const OTHERS: GeneratedFramework[] = ['vue', 'solid', 'svelte']
+const OTHERS: GeneratedFramework[] = ['vue', 'solid', 'svelte', 'angular']
 
 beforeAll(async () => {
   browser = await chromium.launch()
@@ -115,13 +135,14 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-describe.each(CASES)('$name', ({ name, markup }) => {
+describe.each(CASES)('$name', ({ name, markup, angularImports }) => {
   test('the React file we emit renders, and is the reference', async () => {
     const result = await probeGenerated({
       componentDir: join(systemDir, 'src', name),
       componentName: name,
       framework: 'react',
       markup: markup.react,
+      angularImports,
       browser,
     })
     expect(result.ok, result.error).toBe(true)
@@ -131,10 +152,12 @@ describe.each(CASES)('$name', ({ name, markup }) => {
   test.each(OTHERS)('the %s file we emit renders the same component', async (framework) => {
     const componentDir = join(systemDir, 'src', name)
     const reference = await probeGenerated({
-      componentDir, componentName: name, framework: 'react', markup: markup.react, browser,
+      componentDir, componentName: name, framework: 'react', markup: markup.react,
+      angularImports, browser,
     })
     const actual = await probeGenerated({
-      componentDir, componentName: name, framework, markup: markup[framework], browser,
+      componentDir, componentName: name, framework, markup: markup[framework],
+      angularImports, browser,
     })
 
     expect(actual.ok, actual.error).toBe(true)
@@ -158,10 +181,12 @@ describe.each(CASES)('$name', ({ name, markup }) => {
     // instead of `stroke-width="2"` — the wrong weight, in silence.
     const componentDir = join(systemDir, 'src', name)
     const reference = await probeGenerated({
-      componentDir, componentName: name, framework: 'react', markup: markup.react, browser,
+      componentDir, componentName: name, framework: 'react', markup: markup.react,
+      angularImports, browser,
     })
     const actual = await probeGenerated({
-      componentDir, componentName: name, framework, markup: markup[framework], browser,
+      componentDir, componentName: name, framework, markup: markup[framework],
+      angularImports, browser,
     })
 
     expect(actual.ok, actual.error).toBe(true)

@@ -54,9 +54,20 @@ export type NodeSignature = {
   /**
    * Whether assistive technology can see this element at all.
    *
-   * False for `role="none"`, `aria-hidden`, `hidden`, `display: none` and
-   * `visibility: hidden`. Note that *visually* hidden — clipped to a pixel —
-   * is still true, because a screen reader still reads it.
+   * Two different things are at work and only one of them is inherited.
+   *
+   * `aria-hidden`, `hidden`, `display: none` and `visibility: hidden` hide a
+   * whole **subtree**: a checkmark's `<path>` carries no `aria-hidden` of its
+   * own and is every bit as invisible as the `<svg>` around it.
+   *
+   * `role="none"` is not that. It removes the semantics of **that element
+   * only** — its children stay in the accessibility tree, which is exactly
+   * why a web component can wrap a `role="tab"` button in a `role="none"`
+   * host and lose nothing. Inheriting it hid every tab and made the roles
+   * line up one position out.
+   *
+   * *Visually* hidden — clipped to a pixel — is still exposed, because a
+   * screen reader still reads it.
    */
   exposed: boolean
 }
@@ -75,7 +86,7 @@ window.__atelierSignature = (selector) => {
   const ID_REFS = ${JSON.stringify(ID_REFERENCES)}
   const out = []
 
-  const walk = (el, path) => {
+  const walk = (el, path, hiddenSubtree) => {
     const aria = []
     for (const attr of Array.from(el.attributes)) {
       if (!attr.name.startsWith('aria-')) continue
@@ -92,13 +103,19 @@ window.__atelierSignature = (selector) => {
 
     const role = el.getAttribute('role')
     const style = getComputedStyle(el)
-    const exposed =
-      role !== 'none' &&
-      role !== 'presentation' &&
-      el.getAttribute('aria-hidden') !== 'true' &&
-      !el.hasAttribute('hidden') &&
-      style.display !== 'none' &&
-      style.visibility !== 'hidden'
+
+    // Inherited: hides the whole subtree.
+    const hidden =
+      hiddenSubtree ||
+      el.getAttribute('aria-hidden') === 'true' ||
+      el.hasAttribute('hidden') ||
+      style.display === 'none' ||
+      style.visibility === 'hidden'
+
+    // Not inherited: removes this element's semantics and nothing else.
+    const presentational = role === 'none' || role === 'presentation'
+
+    const exposed = !hidden && !presentational
 
     out.push({
       path,
@@ -118,12 +135,12 @@ window.__atelierSignature = (selector) => {
 
     let index = 0
     for (const child of Array.from(el.children)) {
-      walk(child, path + '/' + index)
+      walk(child, path + '/' + index, hidden)
       index += 1
     }
   }
 
-  walk(root, '')
+  walk(root, '', false)
   return out
 }
 `.trim()
@@ -226,14 +243,21 @@ export type DecorationDifference = {
 }
 
 /**
- * Compare the attribute *names* each adapter puts on each kind of element.
+ * Compare the attribute *names* each adapter puts on decorative elements.
  *
- * Aimed squarely at decorative content the accessibility comparison cannot
- * see. React writes `stroke-width="2"` on an `<svg>`; an adapter inserting
- * the same glyph through `innerHTML` from a JSX string writes
- * `strokewidth="{2}"`, and the checkmark renders at the wrong weight. Nothing
- * else in this repository would notice: the glyph is `aria-hidden`, and the
- * source checks read text rather than rendering it.
+ * **Only the elements the accessibility comparison cannot see** — those
+ * outside the accessibility tree. That scope is the whole point and it was
+ * wrong once: comparing every element made Angular look broken, because its
+ * directives are *attributes* (`<button uiButton atButton>`) and React's
+ * composition leaves none of that in the DOM. Those hosts are already
+ * compared, properly, on their roles and ARIA. This is for what is left over.
+ *
+ * What is left over is where the real bug was. React writes
+ * `stroke-width="2"` on an `<svg>`; an adapter inserting the same glyph
+ * through `innerHTML` from a JSX string writes `strokewidth="{2}"`, and the
+ * checkmark renders at the wrong weight. Nothing else here would notice: the
+ * glyph is `aria-hidden`, and the source checks read text rather than
+ * rendering it.
  *
  * Only tags present on both sides are compared, so a web component's host
  * elements — which exist on one side by necessity — are not a difference.
@@ -248,7 +272,7 @@ export function compareDecoration(
 
   const profile = (signature: Signature): Map<string, Set<string>> => {
     const byTag = new Map<string, Set<string>>()
-    for (const node of signature) {
+    for (const node of signature.filter((n) => !n.exposed)) {
       const set = byTag.get(node.tag) ?? new Set<string>()
       for (const attr of node.attrs) if (!IGNORED.has(attr)) set.add(attr)
       byTag.set(node.tag, set)

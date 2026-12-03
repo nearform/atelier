@@ -29,7 +29,19 @@ export function toolingModules(): string {
   return resolve(require_.resolve('@atelier/critic/package.json'), '..', 'node_modules')
 }
 
-/** Components already in the output package, plus the one being generated. */
+/**
+ * Components already in the output package, plus the one being generated.
+ *
+ * Only the **bare** entries — `./button`, never `./vue/button`. The export
+ * map has one entry per component per framework, and reading them all back as
+ * component names is how a package.json eats itself: `./vue/button` becomes a
+ * component called `vue/button`, which emits `./vue/vue/button` on the next
+ * run, which emits `./vue/vue/vue/button` on the one after. Eight components
+ * and a few regenerations later it was 145,629 keys and 19MB.
+ *
+ * The merge exists so a second component does not drop the first. It has to
+ * put back exactly what it read, and nothing else.
+ */
 export function existingComponents(outDir: string, adding: string): string[] {
   const manifest = join(resolve(outDir), 'package.json')
   const found = new Set<string>([adding])
@@ -39,7 +51,8 @@ export function existingComponents(outDir: string, adding: string): string[] {
         exports?: Record<string, unknown>
       }
       for (const key of Object.keys(parsed.exports ?? {})) {
-        if (key.startsWith('./') && !key.endsWith('.css')) found.add(key.slice(2))
+        // `./button`, and nothing nested or suffixed.
+        if (/^\.\/[a-z0-9-]+$/.test(key)) found.add(key.slice(2))
       }
     } catch {
       /* an unreadable manifest is replaced, not merged */

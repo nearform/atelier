@@ -24,7 +24,7 @@ const require_ = createRequire(import.meta.url)
 const modulesDir = (): string =>
   resolve(require_.resolve('@atelier/parity/package.json'), '..', 'node_modules')
 
-export type GeneratedFramework = 'react' | 'vue' | 'solid' | 'svelte'
+export type GeneratedFramework = 'react' | 'vue' | 'solid' | 'svelte' | 'angular'
 
 export type GeneratedProbe = {
   framework: GeneratedFramework
@@ -52,10 +52,18 @@ export async function probeGenerated(opts: {
    * How to write this component in that framework.
    *
    * JSX for React, an `h(...)` expression for Vue, a `createComponent(...)`
-   * expression for Solid, and markup for Svelte — which gets its own
-   * component file, because a Svelte component is a file.
+   * expression for Solid, and markup for Svelte and Angular — Svelte because
+   * a component is a file, Angular because a template is one.
    */
   markup: string
+  /**
+   * Angular only: the directives its template uses, as an expression.
+   *
+   * Both ours and the primitive's, because they sit side by side on the host
+   * — `<button uiCheckbox atCheckbox>` — and Angular needs every directive in
+   * a standalone component's `imports`.
+   */
+  angularImports?: string
   browser: Browser
 }): Promise<GeneratedProbe> {
   const { componentDir, componentName, framework, markup } = opts
@@ -111,6 +119,24 @@ export async function probeGenerated(opts: {
       import Harness from './harness.svelte'
       mount(Harness, { target: document.getElementById('mount') })
     `,
+    angular: `
+      import '@angular/compiler'
+      import { Component, provideZonelessChangeDetection } from '@angular/core'
+      import { bootstrapApplication } from '@angular/platform-browser'
+      import * as C from ${JSON.stringify(join(componentDir, 'angular.js'))}
+      import * as U from ${JSON.stringify(`@ui-sdk/angular/${componentName}`)}
+
+      @Component({
+        selector: 'app-root',
+        standalone: true,
+        imports: [${opts.angularImports ?? ''}],
+        template: ${JSON.stringify(markup)},
+      })
+      class App {}
+
+      document.getElementById('mount').innerHTML = '<app-root></app-root>'
+      bootstrapApplication(App, { providers: [provideZonelessChangeDetection()] })
+    `,
   }
   const entry = entries[framework]
 
@@ -138,8 +164,13 @@ export async function probeGenerated(opts: {
             stdin: {
               contents: entry,
               resolveDir: componentDir,
-              loader: framework === 'react' ? ('jsx' as const) : ('js' as const),
-              sourcefile: `generated-${framework}.${framework === 'react' ? 'jsx' : 'js'}`,
+              loader:
+                framework === 'react'
+                  ? ('jsx' as const)
+                  : framework === 'angular'
+                    ? ('ts' as const)
+                    : ('js' as const),
+              sourcefile: `generated-${framework}.ts`,
             },
           }),
       plugins: [sveltePlugin],
@@ -156,11 +187,18 @@ export async function probeGenerated(opts: {
       platform: 'browser',
       jsx: 'automatic',
       nodePaths: [modulesDir()],
+      // Angular's decorators are the legacy TypeScript kind, and its JIT
+      // compiler reflects on what they emit.
+      tsconfigRaw: {
+        compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false },
+      },
       define: {
         'process.env.NODE_ENV': '"production"',
         __VUE_OPTIONS_API__: 'true',
         __VUE_PROD_DEVTOOLS__: 'false',
         __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',
+        ngDevMode: 'false',
+        ngJitMode: 'true',
       },
       logLevel: 'silent',
     })

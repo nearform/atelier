@@ -33,6 +33,10 @@ export function emitPackage(spec: PackageSpec): EmittedFile[] {
     exportsMap[`./vue/${name}`] = `./src/${name}/vue.ts`
     exportsMap[`./solid/${name}`] = `./src/${name}/solid.ts`
     exportsMap[`./svelte/${name}`] = `./src/${name}/svelte.ts`
+    exportsMap[`./angular/${name}`] = `./src/${name}/angular.ts`
+    // Angular consumers add the stylesheet through their own build, so it
+    // has to be reachable by path as well as through an adapter import.
+    exportsMap[`./${name}.css`] = `./src/${name}/${name}.css`
   }
 
   return [
@@ -51,12 +55,14 @@ export function emitPackage(spec: PackageSpec): EmittedFile[] {
             '@ui-sdk/vue': uiSdkVersion,
             '@ui-sdk/solid': uiSdkVersion,
             '@ui-sdk/svelte': uiSdkVersion,
+            '@ui-sdk/angular': uiSdkVersion,
             react: '>=19',
             'react-dom': '>=19',
             vue: '>=3.5',
             'solid-js': '>=2',
             '@solidjs/web': '>=2',
             svelte: '>=5.33',
+            '@angular/core': '>=21',
           },
           // Everything but the core is optional. A package that ships two
           // frameworks must not make a Vue app install React to use a button
@@ -67,12 +73,14 @@ export function emitPackage(spec: PackageSpec): EmittedFile[] {
             '@ui-sdk/vue': { optional: true },
             '@ui-sdk/solid': { optional: true },
             '@ui-sdk/svelte': { optional: true },
+            '@ui-sdk/angular': { optional: true },
             react: { optional: true },
             'react-dom': { optional: true },
             vue: { optional: true },
             'solid-js': { optional: true },
             '@solidjs/web': { optional: true },
             svelte: { optional: true },
+            '@angular/core': { optional: true },
           },
           scripts: { typecheck: 'tsc --noEmit', test: 'vitest run' },
           devDependencies: { typescript: '^5.7.0', vitest: '^3.0.0' },

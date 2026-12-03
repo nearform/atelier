@@ -5,6 +5,7 @@
  * fixable in one place, and the same plan produces the same files for every
  * framework. A model writing four adapters produces four subtly different ones.
  */
+import { emitAngularAdapter } from './angular.js'
 import { emitSolidAdapter } from './solid.js'
 import { emitSvelteAdapter } from './svelte.js'
 import { emitVueAdapter } from './vue.js'
@@ -312,18 +313,21 @@ export function emitMeta(plan: ComponentPlan, extra: Record<string, unknown>): E
 /**
  * Which adapters this product emits.
  *
- * Four of the five it probes. Web Components are the exception and not an
- * oversight: there is no wrapper component to generate. A custom element is
- * registered by importing it, and the styling would attach to a class the
- * consumer writes themselves — which is a different shape of output, not a
- * fifth copy of this one.
+ * Five of the six it probes. Web Components are the exception and not an
+ * oversight: a custom element is registered by importing it, and the styling
+ * would attach to a class the consumer writes themselves. There is no file to
+ * generate.
+ *
+ * Angular is here but shaped differently from the other four — its adapter is
+ * directives, so ours is a component with an attribute selector that attaches
+ * to the same element. See `angular.ts`.
  *
  * Every one of these is rendered and compared against React's by
  * `packages/parity` before it is believed. An emitter is a separate promise
  * from a probe: a probe says the library works, an emitter says *our
  * template* produces a correct component through it.
  */
-export const EMITTED_ADAPTERS = ['react', 'vue', 'solid', 'svelte'] as const
+export const EMITTED_ADAPTERS = ['react', 'vue', 'solid', 'svelte', 'angular'] as const
 export type EmittedAdapter = (typeof EMITTED_ADAPTERS)[number]
 
 export function emitComponent(
@@ -337,6 +341,7 @@ export function emitComponent(
     emitVueAdapter(plan),
     emitSolidAdapter(plan),
     ...emitSvelteAdapter(plan),
+    emitAngularAdapter(plan),
     emitStories(plan),
     emitTest(plan),
     emitMeta(plan, extra),
