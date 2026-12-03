@@ -95,6 +95,21 @@ atelier/
 > a button's primary and ghost, inside one plan; a *direction* is a whole plan.
 > See [08 — Roadmap](08-roadmap.md).
 
+> **Amended by M6.** The studio's home is the **library**, not a run. A
+> permanent sidebar lists every generated component; each one has a page with
+> three tabs — Canvas (the sandboxed preview, with a story picker and a
+> light/dark control), Code (every emitted file, grouped by adapter) and
+> Tokens. Starting a pass moved to `/new`, and the run console is where you
+> land after starting one.
+>
+> That needed the engine to serve the **system on disk** as well as run
+> records, so it gained four read-only routes — `GET /system`,
+> `GET /system/:name`, `GET /system/:name/file?path=` and
+> `POST /system/:name/preview`, which builds a sandbox for a component on
+> demand. Paths are resolved inside the system root and rejected if they
+> escape it. Which system is served is `ATELIER_SYSTEM_DIR`, one at a time.
+> See [ADR-0024](adr/0024-the-studio-is-a-library-browser.md).
+
 Why two apps rather than one Next.js app with the agents inside it: the agent
 workflows are long-running and stateful, and Next.js route handlers are a hostile
 environment for that. Mastra's own server already gives us durable runs, SSE

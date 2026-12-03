@@ -17,7 +17,12 @@
  * storage, the resume. Three endpoints is not a workflow engine.
  */
 import { createServer, type Server } from 'node:http'
+import { existsSync, readFileSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
 import type { Mastra } from '@mastra/core'
+import { buildPreview } from '@atelier/preview'
+import { toolingModules } from '@atelier/pipeline'
+import { readComponent, readComponentFile, readSystem } from './system.js'
 import { decisionFromSuspendPayload, type Decision } from '@atelier/contracts'
 import { PassInputSchema } from './mastra/workflows/state.js'
 import { SystemInputSchema } from './mastra/workflows/system-pass.js'
@@ -98,6 +103,16 @@ export type EngineServerOptions = {
   port?: number
   /** The only origin allowed to call this. Not `*`. */
   studioOrigin?: string
+  /**
+   * The generated design system this workspace is building.
+   *
+   * The studio shows a library view of it and cannot read the disk itself —
+   * it is a separate service, and the workspace is the engine's (ADR-0009).
+   */
+  systemDir?: string
+  /** Where previews are written, and the origin they are served from. */
+  artefactRoot?: string
+  previewOrigin?: string
 }
 
 export type EngineServer = {
@@ -109,6 +124,9 @@ export type EngineServer = {
 
 export async function startEngineServer(opts: EngineServerOptions): Promise<EngineServer> {
   const studioOrigin = opts.studioOrigin ?? 'http://localhost:3000'
+  const systemDir = resolve(opts.systemDir ?? 'out/system')
+  const artefactRoot = resolve(opts.artefactRoot ?? 'out/runs')
+  const previewOrigin = opts.previewOrigin
   const workflowFor = (name: string) =>
     name in WORKFLOWS
       ? {
@@ -196,6 +214,61 @@ export async function startEngineServer(opts: EngineServerOptions): Promise<Engi
             resumeData: parsed.data.resumeData as never,
           })) as AnyResult
           return send(200, view(runId, result))
+        }
+
+        // --- the generated system -------------------------------------
+        if (req.method === 'GET' && path === '/system') {
+          return send(200, readSystem(systemDir))
+        }
+
+        const component = /^\/system\/([a-z0-9-]+)$/.exec(path)
+        if (req.method === 'GET' && component) {
+          const found = readComponent(systemDir, component[1]!)
+          return found
+            ? send(200, found)
+            : send(404, { error: 'No such component in this system.' })
+        }
+
+        const file = /^\/system\/([a-z0-9-]+)\/file$/.exec(path)
+        if (req.method === 'GET' && file) {
+          const wanted = url.searchParams.get('path')
+          if (!wanted) return send(400, { error: 'Which file?' })
+
+          const source = readComponentFile(systemDir, file[1]!, wanted)
+          return source
+            ? send(200, source)
+            : send(404, { error: 'No such file in that component.' })
+        }
+
+        // Build a sandboxed preview of a component already written to the
+        // package — the library view, as opposed to a candidate mid-pass.
+        const preview = /^\/system\/([a-z0-9-]+)\/preview$/.exec(path)
+        if (req.method === 'POST' && preview) {
+          const name = preview[1]!
+          if (!previewOrigin) {
+            return send(503, { error: 'This engine serves no previews.' })
+          }
+          if (!readComponent(systemDir, name)) {
+            return send(404, { error: 'No such component in this system.' })
+          }
+
+          const tokensPath = join(systemDir, 'src', 'tokens.css')
+          const outDir = join(artefactRoot, 'library', name)
+          const built = await buildPreview({
+            componentDir: join(systemDir, 'src', name),
+            componentName: name,
+            tokensCss: existsSync(tokensPath) ? readFileSync(tokensPath, 'utf8') : '',
+            outDir,
+            modulesDir: toolingModules(),
+            frameAncestors: [studioOrigin],
+          })
+
+          if (built.error) return send(422, { error: built.error })
+
+          const served = relative(artefactRoot, outDir).split(/[\\/]/).join('/')
+          return send(200, {
+            url: `${previewOrigin.replace(/\/$/, '')}/${served}/index.html`,
+          })
         }
 
         send(404, { error: 'No such endpoint.' })

@@ -111,13 +111,21 @@ here, because that is what it is for.
 
 ## Status
 
-**M0 through M5** (2026-12-03). The substrate is proven, the charter
-pipeline is built, components are generated and verified, the human-in-the-loop
-studio runs end to end, and the system learns what a project keeps choosing.
+**M0 through M6** (2026-12-03). The substrate is proven, the charter
+pipeline is built, components are generated and verified in five frameworks,
+the human-in-the-loop studio runs end to end, the system learns what a project
+keeps choosing — and the result is a library you can browse.
 
 ```bash
 pnpm dev     # engine on :4111, previews on :4312, studio on :3000
+
+# Point the studio at a generated system.
+ATELIER_SYSTEM_DIR=out/system pnpm dev
 ```
+
+The studio opens on the **library**: every generated component, with a page
+each showing the live preview (story by story, light or dark), every emitted
+file across all five adapters, and the tokens that component declares.
 
 ```bash
 # A system: three looks, a specimen each, one locked charter.

@@ -11,6 +11,8 @@
  * `'unsafe-inline'` — which is the difference between a policy and a gesture.
  */
 
+import { SCHEME_ATTRIBUTE } from '@atelier/contracts'
+
 export type DocumentOptions = {
   title: string
   /** Who may frame this. The studio's origin, and nothing else. */
@@ -59,7 +61,10 @@ export function contentSecurityPolicy(
 
 export const BOOTSTRAP = `
 const post = (message) => parent.postMessage(message, '*')
-const height = () => document.documentElement.scrollHeight
+// The body's box, not documentElement's scrollHeight: the latter is floored
+// by the viewport, so a frame sized to a tall story never reports a shorter
+// one and the host's height only ever ratchets up.
+const height = () => Math.ceil(document.body.getBoundingClientRect().height)
 
 window.addEventListener('error', (event) => {
   post({ type: 'error', message: String(event.message).slice(0, 2000) })
@@ -73,7 +78,7 @@ window.addEventListener('message', (event) => {
   const data = event.data
   if (!data || typeof data !== 'object') return
   if (data.type === 'set-scheme' && (data.scheme === 'light' || data.scheme === 'dark')) {
-    document.documentElement.dataset.theme = data.scheme
+    document.documentElement.setAttribute('${SCHEME_ATTRIBUTE}', data.scheme)
     document.documentElement.style.colorScheme = data.scheme
     post({ type: 'resize', height: height() })
   }
@@ -83,16 +88,17 @@ window.addEventListener('message', (event) => {
   }
 })
 
-const announce = () => post({ type: 'ready', height: height() })
+const announce = () =>
+  post({ type: 'ready', height: height(), stories: window.__storyIds ?? [] })
 if (document.readyState === 'complete') announce()
 else window.addEventListener('load', announce)
 new ResizeObserver(() => post({ type: 'resize', height: height() }))
-  .observe(document.documentElement)
+  .observe(document.body)
 `.trim()
 
 export function previewDocument(opts: DocumentOptions): string {
   return `<!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" ${SCHEME_ATTRIBUTE}="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -114,7 +120,7 @@ export function previewDocument(opts: DocumentOptions): string {
 /** The sandbox's own chrome. Deliberately almost nothing. */
 export const SANDBOX_CSS = `
 :root { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
+:root[${SCHEME_ATTRIBUTE}="dark"] { color-scheme: dark; }
 body {
   margin: 0;
   padding: var(--at-pad-card, 16px);

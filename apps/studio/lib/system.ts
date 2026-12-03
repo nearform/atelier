@@ -1,0 +1,99 @@
+/**
+ * The studio's view of the generated design system.
+ *
+ * It asks the engine rather than reading the disk, because the workspace is
+ * the engine's (ADR-0009) and the studio is a view. Every call is made from
+ * the server, so the engine's address never reaches a browser.
+ */
+const ENGINE = process.env.ATELIER_ENGINE_ORIGIN ?? 'http://127.0.0.1:4111'
+
+export type ComponentSummary = {
+  name: string
+  displayName: string
+  brief?: string
+  ariaPattern?: string
+  primitive?: string
+  variants: string[]
+  states: string[]
+  tokenCount: number
+  direction?: { id: string; label: string; rationale: string }
+  verified?: { typecheck: boolean; rendered: boolean; behaviour: string | null }
+  generatedAt?: string
+  files: string[]
+}
+
+export type SystemSummary = {
+  dir: string
+  packageName?: string
+  components: ComponentSummary[]
+}
+
+export type SourceFile = {
+  path: string
+  language: string
+  contents: string
+  bytes: number
+}
+
+async function get<T>(path: string): Promise<T | null> {
+  try {
+    const response = await fetch(`${ENGINE}${path}`, { cache: 'no-store' })
+    return response.ok ? ((await response.json()) as T) : null
+  } catch {
+    // The engine not being up is a normal state for a studio someone just
+    // opened, not an error worth a stack trace in the page.
+    return null
+  }
+}
+
+export const readSystem = (): Promise<SystemSummary | null> =>
+  get<SystemSummary>('/system')
+
+export const readComponent = (name: string): Promise<ComponentSummary | null> =>
+  get<ComponentSummary>(`/system/${name}`)
+
+export const readFile = (name: string, path: string): Promise<SourceFile | null> =>
+  get<SourceFile>(`/system/${name}/file?path=${encodeURIComponent(path)}`)
+
+/** Build (or rebuild) the sandboxed preview for a written component. */
+export async function buildComponentPreview(name: string): Promise<string | null> {
+  try {
+    const response = await fetch(`${ENGINE}/system/${name}/preview`, {
+      method: 'POST',
+      cache: 'no-store',
+    })
+    if (!response.ok) return null
+    return ((await response.json()) as { url: string }).url
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Group a component's files by the adapter they belong to.
+ *
+ * Five adapters in one directory is a lot of files to meet as a flat list,
+ * and the grouping is the first question anyone has: *show me the React one*.
+ */
+export const FILE_GROUPS: Array<{ label: string; match: (path: string) => boolean }> = [
+  { label: 'React', match: (p) => p === 'react.tsx' },
+  { label: 'Vue', match: (p) => p === 'vue.ts' },
+  { label: 'Solid', match: (p) => p === 'solid.ts' },
+  { label: 'Svelte', match: (p) => p.endsWith('.svelte') || p === 'svelte.ts' },
+  { label: 'Angular', match: (p) => p === 'angular.ts' },
+  { label: 'Styles', match: (p) => p.endsWith('.css') },
+  { label: 'Stories & tests', match: (p) => /\.(stories|test)\./.test(p) },
+  { label: 'Metadata', match: (p) => p === 'meta.json' },
+]
+
+export function groupFiles(files: string[]): Array<{ label: string; files: string[] }> {
+  const used = new Set<string>()
+  const groups = FILE_GROUPS.map((group) => {
+    const matched = files.filter((path) => !used.has(path) && group.match(path))
+    for (const path of matched) used.add(path)
+    return { label: group.label, files: matched }
+  }).filter((group) => group.files.length > 0)
+
+  const rest = files.filter((path) => !used.has(path))
+  return rest.length ? [...groups, { label: 'Other', files: rest }] : groups
+}

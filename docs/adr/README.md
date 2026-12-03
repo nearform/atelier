@@ -32,3 +32,5 @@ once accepted; a changed mind produces a new record that supersedes the old one.
 | [0021](0021-the-judge-is-wired.md) | The judge is wired, and a model failure is never a score | Accepted |
 | [0022](0022-parity-is-the-accessibility-tree.md) | Adapter parity is measured on the accessibility tree | Accepted |
 | [0023](0023-decorative-markup-needs-its-own-instrument.md) | Decorative markup needs its own instrument | Accepted |
+| [0024](0024-the-studio-is-a-library-browser.md) | The studio is a library browser, not a run console | Accepted |
+| [0025](0025-a-contract-between-strangers-needs-a-name.md) | A contract between packages that never meet needs a name and a test | Accepted |

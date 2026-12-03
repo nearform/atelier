@@ -76,10 +76,16 @@ export function StartSystem() {
   )
 }
 
-export function StartComponent() {
+/**
+ * `systemDir` comes from the engine, so a component lands in the same package
+ * the library is reading. Two places deciding where the output goes is how a
+ * library ends up empty while the files are on disk somewhere else.
+ */
+export function StartComponent({ systemDir }: { systemDir?: string }) {
   const { start, busy, failed } = useStart('component')
   const [brief, setBrief] = useState('Button: primary, secondary, ghost')
   const [charterPath, setCharterPath] = useState('out/charter.json')
+  const outDir = systemDir ?? 'out/system'
 
   return (
     <>
@@ -100,7 +106,7 @@ export function StartComponent() {
             void start({
               brief,
               charterPath,
-              outDir: 'out/system',
+              outDir,
               packageName: '@acme/ui',
               artefactRoot: 'out/runs',
             })

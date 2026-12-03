@@ -728,12 +728,90 @@ babel linker or at runtime through the JIT compiler. The probe harness takes
 the runtime path because it is one import rather than a babel pipeline; a
 consumer would link ahead of time with Angular's own build and pay none of it.
 
-**No Angular emitter yet**, and that is a real decision rather than a leftover.
-The other four adapters are components that wrap a primitive, so one template
-shape produces all of them. Angular's are directives that attach to an element
-the consumer writes, so the styling layer would be a *directive* too — a
-different shape of output, closer to the Web Components case than to the other
-four. Worth doing, and worth doing deliberately.
+~~**No Angular emitter yet**, and that is a real decision rather than a
+leftover. The other four adapters are components that wrap a primitive, so one
+template shape produces all of them. Angular's are directives that attach to an
+element the consumer writes, so the styling layer would be a *directive* too —
+a different shape of output, closer to the Web Components case than to the
+other four. Worth doing, and worth doing deliberately.~~
+
+> **Corrected 2026-12-03.** The emitter was written the same day, and the
+> paragraph above was wrong twice over — which is the second time this section
+> has recorded an untested Angular estimate that did not survive contact.
+>
+> The output is not a directive. It is a `@Component` with an **attribute
+> selector**, `[atButton]`, `standalone`, `ViewEncapsulation.None`, styling
+> through `host`, and `<ng-content />` for children:
+>
+>     <button uiButton atButton>…</button>
+>
+> The primitive's directive and ours sit on the same element the consumer
+> writes, each doing one job — behaviour and styling. That is *closer* to the
+> other four adapters than the estimate claimed, not further: it is the same
+> plan, the same parts, the same classes and data attributes, expressed in
+> Angular's syntax. `EMITTED_ADAPTERS` is now five.
+
+## M6 — A library you can look at ✅ *complete, 2026-12-03*
+
+- [x] Permanent navigation: a sidebar indexing every generated component.
+- [x] A component page with **Canvas**, **Code** and **Tokens**.
+- [x] Stories driven from the bundle, over the sandbox protocol.
+- [x] A light/dark control that actually moves design tokens.
+- [x] Four read-only engine routes serving the system on disk.
+
+Until this milestone the output of a pass could only be inspected by opening
+`out/system/src/<name>/index.html` on the preview origin, one file at a time,
+with no index and no way to read the source. Eight components existed and
+nothing showed them. See
+[ADR-0024](adr/0024-the-studio-is-a-library-browser.md) for why the answer is
+an inspector of our own rather than Storybook — chiefly that Storybook assumes
+one framework and the whole point of this output is that it ships five.
+
+### The control that did nothing
+
+The light/dark toggle was the first thing in the project to *set* a colour
+scheme rather than emulate one, and it did nothing at all. The charter emits
+dark rules keyed on `data-scheme`; the sandbox wrote `data-theme`. They had
+never agreed, in any milestone.
+
+Every check was green and every check was looking elsewhere. Each package is
+self-consistent and tested as such. The rendered checks do exercise both
+schemes — through Playwright's `colorScheme` emulation, which drives the
+**media query**, and that arm was correct, so contrast and target size were
+measured correctly in both schemes throughout. No package imported both sides,
+so nothing was positioned to compare them.
+
+Consequence: for five milestones every preview rendered in whatever scheme the
+viewer's OS was set to, and no stated choice could override it.
+
+The fix names the attribute once in `@atelier/contracts` and tests the
+agreement from `@atelier/pipeline`, which already depends on both — by reading
+the emitted CSS and the sandbox document and comparing what each one uses,
+*not* by comparing either to the constant. Run against the old code, two of its
+three assertions fail. See
+[ADR-0025](adr/0025-a-contract-between-strangers-needs-a-name.md).
+
+### The height that only went up
+
+The sandbox reported `document.documentElement.scrollHeight`, which is floored
+by the viewport. A frame sized to a tall story therefore never reported a
+shorter one, and the canvas kept the tallest height any story had needed. It
+measures the body's box now, and the `ResizeObserver` watches the body rather
+than `documentElement` — the latter does not change when content shrinks below
+the viewport, so the shrink never fired either.
+
+### What M6 does not have
+
+Nothing in the studio **writes**. The inspector is a window, not a workbench:
+you cannot edit a component's charter, re-run a single component, or accept a
+refinement from its page. One system directory is served at a time, chosen by
+`ATELIER_SYSTEM_DIR`, so comparing two fan-out options side by side still
+means two processes. There is no search, no keyboard navigation between
+components, and no syntax highlighting in the code tab.
+
+The studio also now depends on the engine for every page, including the
+library index. It says so when the engine is down rather than rendering an
+empty library, but the coupling is new and real.
 
 ## Open questions
 

@@ -5,6 +5,7 @@
  * same and simply resolves differently. That is why adding a scheme touches
  * one block and no component.
  */
+import { SCHEME_ATTRIBUTE } from '@atelier/contracts'
 import type { Compiled } from './compile.js'
 import type { Scheme } from './color/palette.js'
 
@@ -57,10 +58,10 @@ export function emitCss(compiled: Compiled): string {
 
     out.push(
       '/* An explicit choice always wins. */',
-      block(':root[data-scheme="dark"]', body),
+      block(`:root[${SCHEME_ATTRIBUTE}="dark"]`, body),
       '/* The system preference, unless the page said otherwise. */',
       `@media (prefers-color-scheme: dark) {\n${block(
-        ':root:not([data-scheme="light"])',
+        `:root:not([${SCHEME_ATTRIBUTE}="light"])`,
         body,
       ).replace(/^/gm, '  ').trimEnd()}\n}\n`,
     )

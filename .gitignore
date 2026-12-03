@@ -13,6 +13,9 @@ out/
 .next/
 next-env.d.ts
 
+# Incremental compiler state, not source.
+*.tsbuildinfo
+
 # Secrets. The engine reads ANTHROPIC_API_KEY from here; it never belongs
 # in the repository, and nothing in the repo may read it at build time.
 .env
