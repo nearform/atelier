@@ -16,6 +16,8 @@
  * per axis. A quality floor of 7 with an axis that swings ±2 means the loop's
  * accept/refine decision is a coin toss near the boundary.
  */
+// Side effect: loads apps/engine/.env before anything reads process.env.
+import '../src/env.js'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

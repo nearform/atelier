@@ -9,6 +9,8 @@
  *
  *   pnpm --filter @atelier/engine dev
  */
+// Side effect: loads apps/engine/.env before anything reads process.env.
+import './env.js'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { servePreview } from '@atelier/preview'

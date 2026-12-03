@@ -24,6 +24,8 @@
  * however many times they ask. They can only be given it by a system that
  * remembers.
  */
+// Side effect: loads apps/engine/.env before anything reads process.env.
+import '../src/env.js'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
