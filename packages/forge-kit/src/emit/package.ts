@@ -31,6 +31,8 @@ export function emitPackage(spec: PackageSpec): EmittedFile[] {
   for (const name of components) {
     exportsMap[`./${name}`] = `./src/${name}/react.tsx`
     exportsMap[`./vue/${name}`] = `./src/${name}/vue.ts`
+    exportsMap[`./solid/${name}`] = `./src/${name}/solid.ts`
+    exportsMap[`./svelte/${name}`] = `./src/${name}/svelte.ts`
   }
 
   return [
@@ -47,9 +49,14 @@ export function emitPackage(spec: PackageSpec): EmittedFile[] {
             '@ui-sdk/core': uiSdkVersion,
             '@ui-sdk/react': uiSdkVersion,
             '@ui-sdk/vue': uiSdkVersion,
+            '@ui-sdk/solid': uiSdkVersion,
+            '@ui-sdk/svelte': uiSdkVersion,
             react: '>=19',
             'react-dom': '>=19',
             vue: '>=3.5',
+            'solid-js': '>=2',
+            '@solidjs/web': '>=2',
+            svelte: '>=5.33',
           },
           // Everything but the core is optional. A package that ships two
           // frameworks must not make a Vue app install React to use a button
@@ -58,9 +65,14 @@ export function emitPackage(spec: PackageSpec): EmittedFile[] {
           peerDependenciesMeta: {
             '@ui-sdk/react': { optional: true },
             '@ui-sdk/vue': { optional: true },
+            '@ui-sdk/solid': { optional: true },
+            '@ui-sdk/svelte': { optional: true },
             react: { optional: true },
             'react-dom': { optional: true },
             vue: { optional: true },
+            'solid-js': { optional: true },
+            '@solidjs/web': { optional: true },
+            svelte: { optional: true },
           },
           scripts: { typecheck: 'tsc --noEmit', test: 'vitest run' },
           devDependencies: { typescript: '^5.7.0', vitest: '^3.0.0' },
@@ -68,6 +80,20 @@ export function emitPackage(spec: PackageSpec): EmittedFile[] {
         null,
         2,
       )}\n`,
+    },
+    {
+      // `.svelte` files are not TypeScript, so `tsc` cannot check them — that
+      // needs `svelte-check` and the Svelte toolchain, which this package does
+      // not require of its consumers. This shim lets `svelte.ts` typecheck;
+      // the components themselves are verified by rendering them and
+      // comparing the result against React's.
+      path: 'src/svelte-modules.d.ts',
+      contents: `declare module '*.svelte' {
+  import type { Component } from 'svelte'
+  const component: Component<Record<string, unknown>>
+  export default component
+}
+`,
     },
     {
       path: 'tsconfig.json',

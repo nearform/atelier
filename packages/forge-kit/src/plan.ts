@@ -86,7 +86,20 @@ export type ComponentPart = {
    * more than two levels deep.
    */
   nestedIn?: string
-  /** Fixed children, for parts that need content (an indicator glyph). */
+  /**
+   * Fixed markup a part always contains — a checkbox's checkmark, say.
+   *
+   * **Plain HTML, never JSX.** It was JSX once, because React was the only
+   * adapter and JSX was what the template needed. The moment a second adapter
+   * existed that was a bug with no symptom in React: Vue set it with
+   * `innerHTML`, so `strokeWidth={2}` became a literal attribute
+   * `strokewidth="{2}"` and the checkmark rendered at the wrong stroke width.
+   *
+   * Nothing caught it. The glyph is `aria-hidden`, so it is correctly absent
+   * from the accessibility tree the parity check compares, and the markup
+   * checks read text rather than rendering it. Each adapter now inserts this
+   * through its own raw-HTML mechanism, which all four agree on.
+   */
   children?: string
   /**
    * Render this nested part BEFORE the parent's own children.

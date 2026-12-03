@@ -5,7 +5,9 @@ import { join } from 'node:path'
 import { chromium, type Browser } from 'playwright'
 import { charterFromBrief } from '@atelier/charter'
 import { runComponentPass } from '@atelier/pipeline'
-import { compareSignatures, probeGenerated } from '../src/index.js'
+import {
+  compareDecoration, compareSignatures, probeGenerated, type GeneratedFramework,
+} from '../src/index.js'
 
 /**
  * `adapter-parity`, pointed at our own output.
@@ -23,41 +25,71 @@ const dir = mkdtempSync(join(tmpdir(), 'atelier-generated-'))
 const systemDir = join(dir, 'system')
 let browser: Browser
 
-const CASES: Array<{ brief: string; name: string; react: string; vue: string }> = [
+type Case = {
+  brief: string
+  name: string
+  markup: Record<GeneratedFramework, string>
+}
+
+const CASES: Case[] = [
   {
     brief: 'Button: primary, secondary',
     name: 'button',
-    react: '<C.Button variant="primary">Press me</C.Button>',
-    vue: "h(C.Button, { variant: 'primary' }, () => 'Press me')",
+    markup: {
+      react: '<C.Button variant="primary">Press me</C.Button>',
+      vue: "h(C.Button, { variant: 'primary' }, () => 'Press me')",
+      solid: "createComponent(C.Button, { variant: 'primary', children: 'Press me' })",
+      svelte: '<C.Button variant="primary">Press me</C.Button>',
+    },
   },
   {
-    brief: 'Switch',
-    name: 'switch',
-    react: '<C.Switch aria-label="Notifications" />',
-    vue: "h(C.Switch, { 'aria-label': 'Notifications' })",
+    // The one with decorative markup: a checkmark that is `aria-hidden`, so
+    // the accessibility comparison cannot see it at all.
+    brief: 'Checkbox',
+    name: 'checkbox',
+    markup: {
+      react: '<C.Checkbox aria-label="Accept" defaultChecked />',
+      vue: "h(C.Checkbox, { 'aria-label': 'Accept', defaultChecked: true })",
+      solid: "createComponent(C.Checkbox, { 'aria-label': 'Accept', defaultChecked: true })",
+      svelte: '<C.Checkbox aria-label="Accept" defaultChecked />',
+    },
   },
   {
-    // The compound case, and the one that found the bug: parts the consumer
-    // arranges, with required props of their own. Forwarding everything
-    // through Vue's untyped `attrs` typechecks for a component with no
-    // required props and fails the moment one has them.
+    // The compound case: parts the consumer arranges, with required props.
     brief: 'Tabs',
     name: 'tabs',
-    react:
-      '<C.Tabs defaultValue="a">' +
-      '<C.TabsList><C.TabsTab value="a">Overview</C.TabsTab>' +
-      '<C.TabsTab value="b">Activity</C.TabsTab></C.TabsList>' +
-      '<C.TabsPanel value="a">A panel</C.TabsPanel>' +
-      '<C.TabsPanel value="b">B panel</C.TabsPanel></C.Tabs>',
-    vue:
-      "h(C.Tabs, { defaultValue: 'a' }, () => [" +
-      "h(C.TabsList, null, () => [" +
-      "h(C.TabsTab, { value: 'a' }, () => 'Overview')," +
-      "h(C.TabsTab, { value: 'b' }, () => 'Activity')])," +
-      "h(C.TabsPanel, { value: 'a' }, () => 'A panel')," +
-      "h(C.TabsPanel, { value: 'b' }, () => 'B panel')])",
+    markup: {
+      react:
+        '<C.Tabs defaultValue="a">' +
+        '<C.TabsList><C.TabsTab value="a">Overview</C.TabsTab>' +
+        '<C.TabsTab value="b">Activity</C.TabsTab></C.TabsList>' +
+        '<C.TabsPanel value="a">A panel</C.TabsPanel>' +
+        '<C.TabsPanel value="b">B panel</C.TabsPanel></C.Tabs>',
+      vue:
+        "h(C.Tabs, { defaultValue: 'a' }, () => [" +
+        "h(C.TabsList, null, () => [" +
+        "h(C.TabsTab, { value: 'a' }, () => 'Overview')," +
+        "h(C.TabsTab, { value: 'b' }, () => 'Activity')])," +
+        "h(C.TabsPanel, { value: 'a' }, () => 'A panel')," +
+        "h(C.TabsPanel, { value: 'b' }, () => 'B panel')])",
+      solid:
+        "createComponent(C.Tabs, { defaultValue: 'a', get children() { return [" +
+        "createComponent(C.TabsList, { get children() { return [" +
+        "createComponent(C.TabsTab, { value: 'a', children: 'Overview' })," +
+        "createComponent(C.TabsTab, { value: 'b', children: 'Activity' })] } })," +
+        "createComponent(C.TabsPanel, { value: 'a', children: 'A panel' })," +
+        "createComponent(C.TabsPanel, { value: 'b', children: 'B panel' })] } })",
+      svelte:
+        '<C.Tabs defaultValue="a">' +
+        '<C.TabsList><C.TabsTab value="a">Overview</C.TabsTab>' +
+        '<C.TabsTab value="b">Activity</C.TabsTab></C.TabsList>' +
+        '<C.TabsPanel value="a">A panel</C.TabsPanel>' +
+        '<C.TabsPanel value="b">B panel</C.TabsPanel></C.Tabs>',
+    },
   },
 ]
+
+const OTHERS: GeneratedFramework[] = ['vue', 'solid', 'svelte']
 
 beforeAll(async () => {
   browser = await chromium.launch()
@@ -83,46 +115,66 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-describe.each(CASES)('$name', ({ name, react, vue }) => {
-  test('the React file we emit renders', async () => {
+describe.each(CASES)('$name', ({ name, markup }) => {
+  test('the React file we emit renders, and is the reference', async () => {
     const result = await probeGenerated({
       componentDir: join(systemDir, 'src', name),
       componentName: name,
       framework: 'react',
-      markup: react,
+      markup: markup.react,
       browser,
     })
     expect(result.ok, result.error).toBe(true)
+    expect(result.signature.length).toBeGreaterThan(0)
   }, 300_000)
 
-  test('the Vue file we emit renders the same component', async () => {
+  test.each(OTHERS)('the %s file we emit renders the same component', async (framework) => {
     const componentDir = join(systemDir, 'src', name)
-    const [fromReact, fromVue] = await Promise.all([
-      probeGenerated({ componentDir, componentName: name, framework: 'react', markup: react, browser }),
-      probeGenerated({ componentDir, componentName: name, framework: 'vue', markup: vue, browser }),
-    ])
+    const reference = await probeGenerated({
+      componentDir, componentName: name, framework: 'react', markup: markup.react, browser,
+    })
+    const actual = await probeGenerated({
+      componentDir, componentName: name, framework, markup: markup[framework], browser,
+    })
 
-    expect(fromVue.ok, fromVue.error).toBe(true)
+    expect(actual.ok, actual.error).toBe(true)
 
-    const differences = compareSignatures(fromReact.signature, fromVue.signature)
+    const differences = compareSignatures(reference.signature, actual.signature)
     expect(
-      differences,
       differences
-        .map((d) => `${d.where} ${d.field}: react "${d.reference}" vs vue "${d.actual}"`)
+        .map((d) => `${d.where} ${d.field}: react "${d.reference}" vs "${d.actual}"`)
         .join('\n'),
-    ).toEqual([])
+    ).toBe('')
   }, 300_000)
 
-  test('both carry the design system class and the variant', async () => {
-    // The two mistakes a second template makes: overwriting the consumer's
-    // class instead of merging, and putting data-variant somewhere else.
+  test.each(OTHERS)('%s renders decorative markup the same way too', async (framework) => {
+    // The accessibility tree is the wrong instrument here. A checkmark is
+    // `aria-hidden`, so it is correctly absent from that comparison — and an
+    // adapter can render it with mangled attribute names without anything
+    // noticing. This compares the attribute *names* per tag.
+    //
+    // It is not hypothetical: the first Vue emitter put a JSX string through
+    // `innerHTML`, and the checkbox's tick rendered with `strokewidth="{2}"`
+    // instead of `stroke-width="2"` — the wrong weight, in silence.
     const componentDir = join(systemDir, 'src', name)
-    for (const [framework, markup] of [['react', react], ['vue', vue]] as const) {
-      const result = await probeGenerated({
-        componentDir, componentName: name, framework, markup, browser,
-      })
-      expect(result.ok, result.error).toBe(true)
-      expect(result.signature.length).toBeGreaterThan(0)
-    }
+    const reference = await probeGenerated({
+      componentDir, componentName: name, framework: 'react', markup: markup.react, browser,
+    })
+    const actual = await probeGenerated({
+      componentDir, componentName: name, framework, markup: markup[framework], browser,
+    })
+
+    expect(actual.ok, actual.error).toBe(true)
+
+    const differences = compareDecoration(reference.signature, actual.signature)
+    expect(
+      differences
+        .map(
+          (d) =>
+            `<${d.tag}> react only: [${d.onlyInReference.join(', ')}] ` +
+            `${framework} only: [${d.onlyInActual.join(', ')}]`,
+        )
+        .join('\n'),
+    ).toBe('')
   }, 300_000)
 })

@@ -11,8 +11,10 @@
  *
  * This is `adapter-parity` from docs/06, finally pointed at our own output.
  */
-import { build } from 'esbuild'
+import { build, type Plugin } from 'esbuild'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium, type Browser } from 'playwright'
 import { bySlot, contractFor, type Finding } from '@atelier/critic'
@@ -22,8 +24,10 @@ const require_ = createRequire(import.meta.url)
 const modulesDir = (): string =>
   resolve(require_.resolve('@atelier/parity/package.json'), '..', 'node_modules')
 
+export type GeneratedFramework = 'react' | 'vue' | 'solid' | 'svelte'
+
 export type GeneratedProbe = {
-  framework: 'react' | 'vue'
+  framework: GeneratedFramework
   ok: boolean
   error?: string
   signature: Signature
@@ -43,37 +47,106 @@ const HARNESS = `<!doctype html>
 export async function probeGenerated(opts: {
   componentDir: string
   componentName: string
-  framework: 'react' | 'vue'
-  /** JSX for React, an `h(...)` expression for Vue. */
+  framework: GeneratedFramework
+  /**
+   * How to write this component in that framework.
+   *
+   * JSX for React, an `h(...)` expression for Vue, a `createComponent(...)`
+   * expression for Solid, and markup for Svelte — which gets its own
+   * component file, because a Svelte component is a file.
+   */
   markup: string
   browser: Browser
 }): Promise<GeneratedProbe> {
   const { componentDir, componentName, framework, markup } = opts
 
-  const entry =
-    framework === 'react'
-      ? `
-        import { createRoot } from 'react-dom/client'
-        import * as C from ${JSON.stringify(join(componentDir, 'react.js'))}
-        createRoot(document.getElementById('mount')).render(${markup})
-      `
-      : `
-        import { createApp, h } from 'vue'
-        import * as C from ${JSON.stringify(join(componentDir, 'vue.js'))}
-        createApp({ render: () => ${markup} }).mount('#mount')
-      `
+  const sveltePlugin: Plugin = {
+    name: 'svelte',
+    setup(esbuild) {
+      esbuild.onLoad({ filter: /\.svelte$/ }, async (args) => {
+        const { compile } = await import('svelte/compiler')
+        return {
+          contents: compile(readFileSync(args.path, 'utf8'), {
+            filename: args.path,
+            generate: 'client',
+          }).js.code,
+          loader: 'js',
+        }
+      })
+      // Svelte 5 rune modules: a plain `.js` using `$state`, marked only by
+      // the `.svelte.js` suffix. Miss it and the bundle builds, then fails in
+      // the browser with `$state is not defined`.
+      esbuild.onLoad({ filter: /\.svelte\.(js|ts)$/ }, async (args) => {
+        const { compileModule } = await import('svelte/compiler')
+        return {
+          contents: compileModule(readFileSync(args.path, 'utf8'), {
+            filename: args.path,
+            generate: 'client',
+          }).js.code,
+          loader: 'js',
+        }
+      })
+    },
+  }
+
+  const entries: Record<GeneratedFramework, string> = {
+    react: `
+      import { createRoot } from 'react-dom/client'
+      import * as C from ${JSON.stringify(join(componentDir, 'react.js'))}
+      createRoot(document.getElementById('mount')).render(${markup})
+    `,
+    vue: `
+      import { createApp, h } from 'vue'
+      import * as C from ${JSON.stringify(join(componentDir, 'vue.js'))}
+      createApp({ render: () => ${markup} }).mount('#mount')
+    `,
+    solid: `
+      import { render } from '@solidjs/web'
+      import { createComponent } from 'solid-js'
+      import * as C from ${JSON.stringify(join(componentDir, 'solid.js'))}
+      render(() => ${markup}, document.getElementById('mount'))
+    `,
+    svelte: `
+      import { mount } from 'svelte'
+      import Harness from './harness.svelte'
+      mount(Harness, { target: document.getElementById('mount') })
+    `,
+  }
+  const entry = entries[framework]
 
   const empty: GeneratedProbe = { framework, ok: false, signature: [], contract: [] }
 
   let js: string
+  let scratch: string | null = null
   try {
+    if (framework === 'svelte') {
+      // A Svelte component is a file, so the harness is one too. It imports
+      // the generated index by absolute path.
+      scratch = mkdtempSync(join(tmpdir(), 'atelier-svelte-'))
+      writeFileSync(
+        join(scratch, 'harness.svelte'),
+        `<script>\n  import * as C from ${JSON.stringify(join(componentDir, 'svelte.js'))}\n</script>\n\n${markup}\n`,
+        'utf8',
+      )
+      writeFileSync(join(scratch, 'main.js'), entry, 'utf8')
+    }
+
     const result = await build({
-      stdin: {
-        contents: entry,
-        resolveDir: componentDir,
-        loader: framework === 'react' ? 'jsx' : 'js',
-        sourcefile: `generated-${framework}.${framework === 'react' ? 'jsx' : 'js'}`,
-      },
+      ...(framework === 'svelte'
+        ? { entryPoints: [join(scratch!, 'main.js')] }
+        : {
+            stdin: {
+              contents: entry,
+              resolveDir: componentDir,
+              loader: framework === 'react' ? ('jsx' as const) : ('js' as const),
+              sourcefile: `generated-${framework}.${framework === 'react' ? 'jsx' : 'js'}`,
+            },
+          }),
+      plugins: [sveltePlugin],
+      conditions:
+        framework === 'svelte'
+          ? ['svelte', 'browser', 'import']
+          : ['browser', 'import'],
       bundle: true,
       format: 'iife',
       write: false,
@@ -94,6 +167,8 @@ export async function probeGenerated(opts: {
     js = result.outputFiles!.find((file) => file.path.endsWith('.js'))!.text
   } catch (error) {
     return { ...empty, error: `does not build: ${(error as Error).message.split('\n')[1] ?? ''}` }
+  } finally {
+    if (scratch) rmSync(scratch, { recursive: true, force: true })
   }
 
   const page = await opts.browser.newPage()

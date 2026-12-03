@@ -42,6 +42,16 @@ export type NodeSignature = {
   disabled: boolean
   type: string | null
   /**
+   * Every attribute name on the element, sorted.
+   *
+   * The accessibility tree is the right instrument for "is this the same
+   * component", and the wrong one for decorative markup: a checkmark is
+   * `aria-hidden`, so it is correctly absent from that comparison, and an
+   * adapter can render it with mangled attribute names without anything
+   * noticing. This is the second instrument.
+   */
+  attrs: string[]
+  /**
    * Whether assistive technology can see this element at all.
    *
    * False for `role="none"`, `aria-hidden`, `hidden`, `display: none` and
@@ -93,6 +103,10 @@ window.__atelierSignature = (selector) => {
     out.push({
       path,
       tag: el.tagName.toLowerCase(),
+      // Every attribute name, faithfully. What to ignore is the comparison's
+      // policy, and keeping it there means one place decides rather than two
+      // that can drift.
+      attrs: Array.from(el.attributes).map((attr) => attr.name).sort(),
       slot: el.getAttribute('data-slot'),
       role,
       aria,
@@ -203,3 +217,59 @@ export function compareSignatures(
 /** The roles in a signature, in order. The coarsest useful comparison. */
 export const rolesOf = (signature: Signature): string[] =>
   signature.filter((node) => node.role).map((node) => node.role!)
+
+export type DecorationDifference = {
+  tag: string
+  /** Attribute names on one side and not the other. */
+  onlyInReference: string[]
+  onlyInActual: string[]
+}
+
+/**
+ * Compare the attribute *names* each adapter puts on each kind of element.
+ *
+ * Aimed squarely at decorative content the accessibility comparison cannot
+ * see. React writes `stroke-width="2"` on an `<svg>`; an adapter inserting
+ * the same glyph through `innerHTML` from a JSX string writes
+ * `strokewidth="{2}"`, and the checkmark renders at the wrong weight. Nothing
+ * else in this repository would notice: the glyph is `aria-hidden`, and the
+ * source checks read text rather than rendering it.
+ *
+ * Only tags present on both sides are compared, so a web component's host
+ * elements — which exist on one side by necessity — are not a difference.
+ */
+export function compareDecoration(
+  reference: Signature,
+  actual: Signature,
+): DecorationDifference[] {
+  // Generated per framework; the aria comparison already checks that the
+  // relationships they carry resolve.
+  const IGNORED = new Set(['id'])
+
+  const profile = (signature: Signature): Map<string, Set<string>> => {
+    const byTag = new Map<string, Set<string>>()
+    for (const node of signature) {
+      const set = byTag.get(node.tag) ?? new Set<string>()
+      for (const attr of node.attrs) if (!IGNORED.has(attr)) set.add(attr)
+      byTag.set(node.tag, set)
+    }
+    return byTag
+  }
+
+  const left = profile(reference)
+  const right = profile(actual)
+  const differences: DecorationDifference[] = []
+
+  for (const [tag, expected] of left) {
+    const found = right.get(tag)
+    if (!found) continue
+
+    const onlyInReference = [...expected].filter((attr) => !found.has(attr)).sort()
+    const onlyInActual = [...found].filter((attr) => !expected.has(attr)).sort()
+    if (onlyInReference.length || onlyInActual.length) {
+      differences.push({ tag, onlyInReference, onlyInActual })
+    }
+  }
+
+  return differences
+}

@@ -5,6 +5,8 @@
  * fixable in one place, and the same plan produces the same files for every
  * framework. A model writing four adapters produces four subtly different ones.
  */
+import { emitSolidAdapter } from './solid.js'
+import { emitSvelteAdapter } from './svelte.js'
 import { emitVueAdapter } from './vue.js'
 import type { ComponentPart, ComponentPlan, StyleRule } from '../plan.js'
 
@@ -92,13 +94,22 @@ export function emitReactAdapter(plan: ComponentPlan): EmittedFile {
       .map((p) => {
         const pad = '  '.repeat(depth)
         const inner = nestedJsx(p, depth + 1, 'before') + nestedJsx(p, depth + 1, 'after')
-        const body = p.children ?? ''
         const forwarded = (p.forwardProps ?? [])
           .map((prop) => ` ${prop}={props[${JSON.stringify(prop)}]}`)
           .join('')
+
+        // Fixed markup is HTML, so every adapter inserts it the same way:
+        // through its own raw-HTML mechanism. Writing it as JSX here is what
+        // made the Vue checkmark render at the wrong stroke width.
+        if (p.children) {
+          return (
+            `\n${pad}<Base${p.source} className="${p.className}"${forwarded}` +
+            ` dangerouslySetInnerHTML={{ __html: ${JSON.stringify(p.children)} }} />`
+          )
+        }
         return inner
-          ? `\n${pad}<Base${p.source} className="${p.className}"${forwarded}>${body}${inner}\n${pad}</Base${p.source}>`
-          : `\n${pad}<Base${p.source} className="${p.className}"${forwarded}>${body}</Base${p.source}>`
+          ? `\n${pad}<Base${p.source} className="${p.className}"${forwarded}>${inner}\n${pad}</Base${p.source}>`
+          : `\n${pad}<Base${p.source} className="${p.className}"${forwarded}></Base${p.source}>`
       })
       .join('')
 
@@ -301,17 +312,18 @@ export function emitMeta(plan: ComponentPlan, extra: Record<string, unknown>): E
 /**
  * Which adapters this product emits.
  *
- * React and Vue. Not because the others fail — the M5 probes render the same
- * primitive identically in Svelte, Solid and Web Components, with the same
- * accessibility tree and the same keyboard behaviour — but because an emitter
- * is a separate promise from a probe, and shipping one that has never had a
- * generated component rendered through it would be the thing this repository
- * keeps refusing to do.
+ * Four of the five it probes. Web Components are the exception and not an
+ * oversight: there is no wrapper component to generate. A custom element is
+ * registered by importing it, and the styling would attach to a class the
+ * consumer writes themselves — which is a different shape of output, not a
+ * fifth copy of this one.
  *
- * Vue is here to prove React was not special: the same plan produces both,
- * with no judgement in between.
+ * Every one of these is rendered and compared against React's by
+ * `packages/parity` before it is believed. An emitter is a separate promise
+ * from a probe: a probe says the library works, an emitter says *our
+ * template* produces a correct component through it.
  */
-export const EMITTED_ADAPTERS = ['react', 'vue'] as const
+export const EMITTED_ADAPTERS = ['react', 'vue', 'solid', 'svelte'] as const
 export type EmittedAdapter = (typeof EMITTED_ADAPTERS)[number]
 
 export function emitComponent(
@@ -323,6 +335,8 @@ export function emitComponent(
     emitComponentCss(plan),
     emitReactAdapter(plan),
     emitVueAdapter(plan),
+    emitSolidAdapter(plan),
+    ...emitSvelteAdapter(plan),
     emitStories(plan),
     emitTest(plan),
     emitMeta(plan, extra),

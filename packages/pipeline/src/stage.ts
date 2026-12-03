@@ -6,11 +6,12 @@
  * which is the only way "it passed in the fan-out" can mean anything when the
  * chosen direction is written days later.
  */
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import {
   existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { promisify } from 'node:util'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { emitCss, type Charter, type Compiled } from '@atelier/charter'
@@ -21,6 +22,7 @@ import {
 } from '@atelier/critic'
 
 const require_ = createRequire(import.meta.url)
+const run = promisify(execFile)
 
 /** A node_modules that actually has react and @ui-sdk, for the check steps. */
 export function toolingModules(): string {
@@ -59,8 +61,20 @@ export function writeAll(root: string, files: EmittedFile[]): string[] {
   return written
 }
 
-/** Typecheck the emitted sources with react/@ui-sdk resolvable. */
-export function typecheck(stageDir: string, componentName: string): Finding[] {
+/**
+ * Typecheck the emitted sources with every framework resolvable.
+ *
+ * Asynchronous, and that is not cosmetic. `execFileSync` blocks the event
+ * loop for the whole of `tsc`, and a pass runs it once per direction. Back to
+ * back — a refine loop over three directions, ten components — that starved
+ * the test worker's progress channel until vitest gave up on it, so a suite
+ * where every assertion passed still exited non-zero. The rest of the
+ * pipeline is async; this was the one place that was not.
+ */
+export async function typecheck(
+  stageDir: string,
+  componentName: string,
+): Promise<Finding[]> {
   // A real node_modules, not tsconfig `paths`: paths resolves `react` straight
   // to its JS and stops, so TypeScript never looks up @types/react.
   try {
@@ -83,15 +97,17 @@ export function typecheck(stageDir: string, componentName: string): Finding[] {
     },
     // The emitted test imports the consumer's own runner, which this gate does
     // not install. The package declares it; checking it is the consumer's job.
-    include: [`src/${componentName}/**/*`],
+    //
+    // The ambient declarations come too: `svelte.ts` imports `.svelte` files,
+    // which only typecheck against the package's `*.svelte` shim.
+    include: ['src/*.d.ts', `src/${componentName}/**/*`],
     exclude: [`src/${componentName}/**/*.test.*`],
   }
   const configPath = join(stageDir, 'tsconfig.check.json')
   writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8')
 
   try {
-    execFileSync(require_.resolve('typescript/bin/tsc'), ['-p', configPath], {
-      stdio: 'pipe',
+    await run(require_.resolve('typescript/bin/tsc'), ['-p', configPath], {
       encoding: 'utf8',
     })
     return []
@@ -192,7 +208,7 @@ export async function stageAndCheck(opts: StageOptions): Promise<StageResult> {
   }
   log(`static    ${findings.length} finding(s)`)
 
-  const typeFindings = typecheck(stage, plan.name)
+  const typeFindings = await typecheck(stage, plan.name)
   findings.push(...typeFindings)
   log(`typecheck ${typeFindings.length === 0 ? 'clean' : `${typeFindings.length} error(s)`}`)
 
