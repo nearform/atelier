@@ -561,11 +561,12 @@ by editing the file.
 roomy padding on a dialog and snug on a toolbar is averaged into neither.
 Per-context memory is the obvious next thing.
 
-## M5 — Export beyond React ✅ *probes and a second emitter, 2026-12-03*
+## M5 — Export beyond React ✅ *complete, 2026-12-03*
 
 - [x] Capability probes for Vue, Svelte, Solid and Web Components — rendering
       a fixture and asserting accessibility and keyboard parity with React.
-- [x] An emitter for one of them. **Vue**, not all four — see below.
+- [x] Emitters for every adapter that passed and has a component to emit:
+      **React, Vue, Solid, Svelte**.
 - [x] Per-framework export entries in the generated `package.json`.
 - [ ] Angular. Not probed; the cost is named below.
 
@@ -604,18 +605,59 @@ contract runs against all five adapters through `data-slot`. The refactor also
 turned up `.at-switchinput[type="checkbox"]` — a selector that could never
 match anything.
 
-### One emitter, not four
+### Four emitters
 
-The pass emits `react.tsx` and `vue.ts` from the same `ComponentPlan`, with
-export entries to match: `@acme/ui/button` is React, `@acme/ui/vue/button` is
-Vue. Every peer but the core is optional, because a package that ships two
-frameworks must not make a Vue app install React to use a button.
+The pass emits `react.tsx`, `vue.ts`, `solid.ts` and a set of `.svelte` files
+from the same `ComponentPlan`, with export entries to match —
+`@acme/ui/button`, `@acme/ui/vue/button`, `@acme/ui/solid/button`,
+`@acme/ui/svelte/button`. Every peer but the core is optional, because a
+package that ships four frameworks must not make a Vue app install React to
+use a button. All eight components generate all four and clear every gate.
 
-Svelte, Solid and Web Components are **probed and not emitted**. An emitter is
-a separate promise from a probe, and shipping three that have never had a
-generated component rendered through them is the thing this repository keeps
-refusing to do. Vue exists to prove React was not special; a third adapter is
-now a template rather than a project.
+Each one is rendered and compared against React's before it is believed. An
+emitter is a separate promise from a probe: a probe says the *library* works,
+an emitter says *our template* produces a correct component through it.
+
+**Web Components stay probed and not emitted**, and that is a judgement rather
+than a gap. There is no wrapper component to generate: a custom element is
+registered by importing it, and the styling would attach to a class the
+consumer writes themselves. A different shape of output, not a fifth copy of
+this one.
+
+What each framework taught:
+
+| | |
+| --- | --- |
+| Vue | Forwarding through untyped `attrs` typechecks until a part has a required prop. React derives its props from the primitive; Vue's wrapper cannot, so `<TabsTab>` without a `value` is caught at runtime rather than compile time |
+| Solid | Reading a prop *is* the subscription, so spreading one produces a component that renders correctly and never updates again. Every forwarded value is a getter. Solid 2 also renamed `mergeProps`/`splitProps` to `merge`/`omit` and moved `JSX.Element` to `Element` |
+| Svelte | A component is a file, so a compound component is four of them plus an index. `.svelte` cannot be typechecked by `tsc`, so the package ships a module shim and the components are verified by rendering them |
+
+### The bug a second non-React adapter found in the first
+
+The plan stored a part's fixed markup — a checkbox's checkmark — as **JSX**,
+which was invisible while React was the only consumer. Vue inserts it with
+`innerHTML`, so `strokeWidth={2}` became a literal `strokewidth="{2}"` and the
+tick rendered at the wrong weight in every generated Vue package.
+
+**Nothing caught it, and the reason is the interesting part.** The glyph is
+`aria-hidden`, so it is *correctly* absent from the accessibility tree the
+parity check compares. The source checks read text rather than rendering it.
+The rendered checks measure contrast and target size, and an `aria-hidden` SVG
+has neither. It is the same shape as the M2 bug where a checked checkbox had
+no checkmark at all — caught then only by looking.
+
+Fixed markup is HTML now, inserted through each framework's own raw-HTML
+mechanism, and parity has a second instrument: `compareDecoration` compares
+the attribute *names* each adapter puts on each tag, which is exactly the
+blind spot ([ADR-0023](adr/0023-decorative-markup-needs-its-own-instrument.md)).
+
+### One flake, fixed at the cause
+
+The suite had been exiting non-zero at random with every assertion passing.
+The typecheck gate used `execFileSync`, blocking the event loop for the whole
+of `tsc`, once per direction — back to back that starved the test worker's
+progress channel until vitest gave up on it. The rest of the pipeline was
+already async; this was the one place that was not.
 
 ### What the typecheck gate caught, twice
 

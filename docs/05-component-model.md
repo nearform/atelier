@@ -92,7 +92,9 @@ src/combobox/
   tokens.ts              the component's tier-3 token declarations
   react.tsx              generated adapter
   vue.ts                 generated adapter
-  svelte.ts              generated adapter        (probed, not emitted)
+  solid.ts               generated adapter
+  Combobox.svelte        generated adapter        (one file per part)
+  svelte.ts              the Svelte index
   web-component.ts       generated adapter        (probed, not emitted)
   combobox.stories.tsx   one story per state in the matrix
   combobox.test.ts       behaviour + accessibility assertions
@@ -173,13 +175,17 @@ compiler, zone.js and rxjs, and rendering one headlessly needs a toolchain
 heavier than the other four together. Existence is still not evidence, so it
 ships when its probe passes and not before.
 
-**Emitted today: React and Vue.** Svelte, Solid and Web Components are proven
-and not generated. An emitter is a separate promise from a probe, and the two
-should not be confused — a probe says the library works, an emitter says *our
-template* produces a correct component through it, which is a claim about our
-code and needs its own evidence. `packages/parity` provides it, by rendering
-the `react.tsx` and `vue.ts` the pass emits side by side and comparing them
-the same way.
+**Emitted today: React, Vue, Solid and Svelte.** Web Components are proven
+and not generated, because there is no wrapper component to generate — a
+custom element is registered by importing it.
+
+An emitter is a separate promise from a probe, and the two should not be
+confused: a probe says the library works, an emitter says *our template*
+produces a correct component through it, which is a claim about our code and
+needs its own evidence. `packages/parity` provides it, by rendering every
+adapter the pass emits side by side and comparing them — on the accessibility
+tree, and on the attribute names of the decorative markup the accessibility
+tree cannot see.
 
 The probe is a correctness check, not a packaging check: it is the kind of
 thing that caught the `sync` bug in [M0](09-m0-findings.md), which typechecked

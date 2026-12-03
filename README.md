@@ -79,7 +79,7 @@ Read in this order.
 | [07 — Engineering Standards](docs/07-engineering-standards.md) | Conventions, testing, codegen rules, how generated code is validated |
 | [08 — Roadmap](docs/08-roadmap.md) | Milestones, what we build first, open questions |
 | [09 — M0 findings](docs/09-m0-findings.md) | **What the substrate spike actually proved**, and what it corrected |
-| [ADRs](docs/adr/) | Twenty-two decisions, each with context, alternatives and consequences |
+| [ADRs](docs/adr/) | Twenty-three decisions, each with context, alternatives and consequences |
 
 ## Skills
 
@@ -195,9 +195,9 @@ charter, so you can read it, edit it, delete it or commit it
 | `charter` | Schema, OKLCH palettes, token compiler, look archetypes, edit diff | 217 |
 | `contracts` | The schemas that cross the studio/engine boundary | 9 |
 | `critic` | Token discipline, rendered checks, behavioural contracts, the judge | 75 |
-| `forge-kit` | The `ComponentPlan`, the catalogue, design directions, React + Vue emitters | 47 |
+| `forge-kit` | The `ComponentPlan`, the catalogue, design directions, four emitters | 47 |
 | `memory` | A project's decisions, and what they suggest next | 11 |
-| `parity` | The same primitive in five frameworks, compared on the a11y tree | 42 |
+| `parity` | Five frameworks and four emitted adapters, compared | 59 |
 | `preview` | esbuild → a sandboxed document on its own origin | 11 |
 | `pipeline` | The two passes, the fan-out, the edit report, `DESIGN.md` | 30 |
 | `engine` | Both workflows, their suspensions, `criticAgent`, and the studio's API | 37 |
@@ -221,11 +221,22 @@ behavioural contract. Not the HTML: a web component must wrap its control in a
 host element, and that host says `role="none"` precisely so it is not in the
 accessibility tree.
 
-The pass emits **React and Vue** today — `@acme/ui/button` and
-`@acme/ui/vue/button`, with every peer but the core optional. Svelte, Solid
-and Web Components are probed and not emitted, because an emitter is a
-separate promise from a probe. Angular is not probed, and
+The pass emits **React, Vue, Solid and Svelte** — `@acme/ui/button`,
+`@acme/ui/vue/button`, `@acme/ui/solid/button`, `@acme/ui/svelte/button` —
+with every peer but the core optional, because a package that ships four
+frameworks must not make a Vue app install React to use a button. Each one is
+rendered and compared against React's before it is believed.
+
+Web Components are probed and not emitted: there is no wrapper component to
+generate. Angular is not probed, and
 [the roadmap says what that would cost](docs/08-roadmap.md).
+
+Writing the second non-React adapter found a bug in the first. A checkbox's
+tick was stored as JSX, so Vue's `innerHTML` rendered it as
+`strokewidth="{2}"` — the wrong weight, silently, because the glyph is
+`aria-hidden` and therefore invisible to every check in the suite. There is a
+second instrument for that now
+([ADR-0023](docs/adr/0023-decorative-markup-needs-its-own-instrument.md)).
 
 ### The judge
 
@@ -251,7 +262,7 @@ glossed ([ADR-0021](docs/adr/0021-the-judge-is-wired.md)).
 `charterAgent`, `scribeAgent`, `behaviourAgent`, `primitiveAgent` and
 `stylistAgent` remain seams: a fan-out that takes directions as an argument, a
 system pass that takes whole looks, and an emitter that writes the structure
-prose would go into. All **493 tests** run with no model call — which is
+prose would go into. All **510 tests** run with no model call — which is
 [docs/07](docs/07-engineering-standards.md)'s rule that a model call never
 gates a pull request.
 
