@@ -55,7 +55,7 @@ export type Axis = (typeof AXES)[number]
 /** A position on each ladder. This *is* the direction. */
 export type Rungs = Record<Axis, number>
 
-const LADDER_LENGTH: Record<Axis, number> = {
+export const LADDER_LENGTH: Record<Axis, number> = {
   radius: RADIUS_LADDER.length,
   padding: PADDING_LADDER.length,
   weight: WEIGHT_LADDER.length,
@@ -150,7 +150,12 @@ export function applyDirection(plan: ComponentPlan, direction: Direction): Compo
 
   return {
     ...plan,
-    direction: { id: direction.id, label: direction.label, rationale: direction.rationale },
+    direction: {
+      id: direction.id,
+      label: direction.label,
+      rationale: direction.rationale,
+      rungs: { ...direction.rungs },
+    },
     tokens: plan.tokens.map((t) => rewriteToken(t, plan.name, direction.rungs)),
     variants: plan.variants.map((variant) => ({
       ...variant,

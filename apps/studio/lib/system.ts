@@ -97,3 +97,101 @@ export function groupFiles(files: string[]): Array<{ label: string; files: strin
   const rest = files.filter((path) => !used.has(path))
   return rest.length ? [...groups, { label: 'Other', files: rest }] : groups
 }
+
+// --- the write half ------------------------------------------------------
+// Everything below changes something on disk, or reports what changing it
+// would do. Each writing call has a planning twin that writes nothing, and
+// the studio always shows the plan first.
+
+export type Axis = 'radius' | 'padding' | 'weight' | 'duration'
+export type Rungs = Record<Axis, number>
+export type Direction = { id: string; label: string; rationale: string; rungs: Rungs }
+
+
+export type RefinePlan = {
+  component: string
+  from: Direction | null
+  note: string
+  understood: Array<{ word: string; axis: Axis; delta: number }>
+  unrecognised: string[]
+  clamped: Array<{ axis: Axis; delta: number }>
+  to: Direction | null
+  moved: boolean
+  ladders: Record<Axis, number>
+  vocabulary: Record<string, { axis: Axis; delta: number }>
+  catalogue: Direction[]
+}
+
+export type Finding = { rule: string; severity: number; message: string; fix?: string }
+
+export type RefineResult = {
+  plan: RefinePlan
+  run?: { ok: boolean; written: string[]; findings: Finding[] }
+  refused?: string
+}
+
+export type CharterFieldValue = {
+  key: string
+  label: string
+  group: 'identity' | 'colour' | 'type' | 'shape' | 'space' | 'motion'
+  kind: 'text' | 'number' | 'colour' | 'choice'
+  help: string
+  min?: number
+  max?: number
+  step?: number
+  unit?: string
+  choices?: string[]
+  value: string | number
+}
+
+export type CharterView = {
+  location: { path: string; via: 'env' | 'system' | 'beside' }
+  fields: CharterFieldValue[]
+  /** How the charter stands relative to the package it is meant to describe. */
+  check: CharterCheck
+}
+
+export type CharterCheck = {
+  verdict: 'matches' | 'ahead' | 'foreign'
+  matches: boolean
+  reason?: string
+}
+
+export type TokenChange = { name: string; before: string; after: string }
+
+export type EditReport = {
+  verdict: 'unaffected' | 'advisory' | 'breaking'
+  summary: string
+  components: Array<{
+    component: string
+    verdict: 'unaffected' | 'advisory' | 'breaking'
+    reason: string
+    changed: TokenChange[]
+    removed: string[]
+  }>
+}
+
+export type CharterEditResult = {
+  location: CharterView['location']
+  applied: string[]
+  report: EditReport
+  fields: CharterFieldValue[]
+  written: boolean
+  backup?: string
+}
+
+export const readCharter = (): Promise<CharterView | null> => get<CharterView>('/system/charter')
+
+/** Post to the engine and return its body either way, so errors can be shown. */
+export async function enginePost<T>(
+  path: string,
+  body: unknown,
+): Promise<{ ok: boolean; status: number; body: T }> {
+  const response = await fetch(`${ENGINE}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    cache: 'no-store',
+  })
+  return { ok: response.ok, status: response.status, body: (await response.json()) as T }
+}

@@ -34,6 +34,7 @@ mkdirSync(artefactRoot, { recursive: true })
 
 const mastra = createEngine()
 const systemDir = resolve(process.env.ATELIER_SYSTEM_DIR ?? 'out/system')
+const memoryPath = resolve(process.env.ATELIER_MEMORY ?? 'out/memory.json')
 const previewOrigin = `http://127.0.0.1:${previewPort}`
 
 const api = await startEngineServer({
@@ -43,6 +44,7 @@ const api = await startEngineServer({
   systemDir,
   artefactRoot,
   previewOrigin,
+  memoryPath,
 })
 const previews = await servePreview({
   root: artefactRoot,
@@ -57,6 +59,7 @@ const previews = await servePreview({
 console.log(`engine   ${api.origin}`)
 console.log(`previews ${previews.origin}  (serving ${artefactRoot})`)
 console.log(`system   ${systemDir}`)
+console.log(`memory   ${memoryPath}`)
 console.log(`studio   ${studioOrigin}`)
 
 const stop = async () => {

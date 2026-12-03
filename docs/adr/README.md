@@ -34,3 +34,5 @@ once accepted; a changed mind produces a new record that supersedes the old one.
 | [0023](0023-decorative-markup-needs-its-own-instrument.md) | Decorative markup needs its own instrument | Accepted |
 | [0024](0024-the-studio-is-a-library-browser.md) | The studio is a library browser, not a run console | Accepted |
 | [0025](0025-a-contract-between-strangers-needs-a-name.md) | A contract between packages that never meet needs a name and a test | Accepted |
+| [0026](0026-the-studio-writes.md) | The studio writes, and every write has a free rehearsal | Accepted |
+| [0027](0027-a-package-carries-its-own-charter.md) | A package carries the charter that produced it, and says where it sits | Accepted |

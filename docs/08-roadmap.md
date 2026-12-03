@@ -813,6 +813,90 @@ The studio also now depends on the engine for every page, including the
 library index. It says so when the engine is down rather than rendering an
 empty library, but the coupling is new and real.
 
+## M7 — The inspector becomes a workbench ✅ *complete, 2026-12-03*
+
+- [x] A **Refine** tab per component: the revision vocabulary, the ladders,
+      and what a note would do — shown before anything runs.
+- [x] A **Charter** page: thirteen values across the five families, with the
+      three verdicts computed before the save.
+- [x] A planning twin for every write, so `apply` is never a guess.
+- [x] The package carries the charter that produced it.
+- [x] A direction records *where on the ladders it sits*, not only its name.
+
+M6 ended by saying what the studio could not do: *"Nothing in the studio
+writes."* Two capabilities had existed in the pipeline since M3 and M4 with no
+way to reach them — the revision vocabulary, and the three-verdict edit report
+— and the vocabulary's own source comments that the studio should show what it
+understands, describing a notes box nobody had built.
+[ADR-0026](adr/0026-the-studio-writes.md)
+
+### The charter beside the package was the wrong charter
+
+The workbench needs the rules a package was built from, and a generated
+package did not carry them: `tokens.css` is the compiled charter and
+compilation is one-way. So the engine looked beside the package — and on this
+project's own output it found one with the same system name, the same brand,
+and **a different type scale**.
+
+Nothing had ever compared them. Refining one component against it would have
+given that component a different type scale from the other seven, silently.
+The check that found it is three lines: compile the charter, compare to
+`tokens.css`.
+
+The fix is two parts. A pass now writes `charter.json` into the package, so a
+package is self-describing. And the engine reports three verdicts rather than
+two, because *matches* and *differs* is not enough:
+
+| Verdict | Meaning | Refining |
+| --- | --- | --- |
+| `matches` | compiles to exactly these tokens | allowed |
+| `ahead` | the package's own charter, edited since | allowed — applying is how it catches up |
+| `foreign` | found beside the package, never built it | refused |
+
+The first version had only two and **deadlocked on the first real use**:
+saving a charter edit made the charter differ, which blocked the refinement
+that would have applied it. The two differing cases are byte-identical; what
+separates them is where the file was found, which only became a reliable
+signal once a pass started writing the charter into the package.
+[ADR-0027](adr/0027-a-package-carries-its-own-charter.md)
+
+### A direction that recorded its name and not its position
+
+`applyDirection` recorded `{ id, label, rationale }` on the plan and dropped
+the `rungs`. `meta.json` therefore said a component was *Expressive* without
+saying what Expressive was.
+
+That reads as complete to everything that only displays it. The first thing to
+*compute* from it added 1 to `undefined`, produced `NaN`, serialised it as
+`null`, and took the page down — visibly, in the browser, one click after the
+feature was built.
+
+Two things made it invisible beforehand. The engine's `ComponentSummary` type
+declared `direction` without `rungs`, so the type was wrong in the same way as
+the data. And `planRefinement` bridged the two with `as unknown as Direction`
+— a cast that switches off checking at precisely the boundary where the shape
+was wrong. It now validates, and a direction without usable rungs is treated
+as no direction and said so in words.
+
+**The pattern, for the third time.** ADR-0023 found decorative markup that no
+check could see. ADR-0025 found two packages that never agreed on an attribute
+name. This milestone found a charter that was never compared and a field that
+was never computed with. In every case the data was *displayed* correctly and
+had never been *used*. Showing a value proves almost nothing about it.
+
+### What M7 does not have
+
+Applying a refinement holds an HTTP request open for several seconds; it
+should be a run with an id, like every other pass. It is one component at a
+time, so after a charter edit the other seven are knowingly behind and the
+only way forward is to refine each one. There is no undo: the charter keeps a
+single backup, a regenerated component keeps nothing, and the honest answer —
+version control — is not said loudly enough in the product.
+
+The thirteen editable charter fields are a declared table, not the schema. The
+other ninety-odd values are editable in the file, which the page says, and
+nothing in the studio will ever offer them.
+
 ## Open questions
 
 1. ~~Do the non-React adapters exist in a usable form?~~ **Closed by M5.**

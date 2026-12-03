@@ -23,6 +23,11 @@ import type { Mastra } from '@mastra/core'
 import { buildPreview } from '@atelier/preview'
 import { toolingModules } from '@atelier/pipeline'
 import { readComponent, readComponentFile, readSystem } from './system.js'
+import { checkCharterMatches, findCharter, readCharterFile, writeCharterFile } from './charter-file.js'
+import { applyRefinement, planRefinement } from './refine.js'
+import { applyCharterEdits, readCharterFields } from '@atelier/charter'
+import { reportCharterEdit } from '@atelier/pipeline'
+import { CharterEditsSchema } from '@atelier/contracts'
 import { decisionFromSuspendPayload, type Decision } from '@atelier/contracts'
 import { PassInputSchema } from './mastra/workflows/state.js'
 import { SystemInputSchema } from './mastra/workflows/system-pass.js'
@@ -45,6 +50,27 @@ const ResumeSchema = z.object({
   /** Always a decision's `kind`; the step that raises one shares its name. */
   step: z.enum(['choose-look', 'choose-direction', 'refine-stalled']),
   resumeData: z.record(z.string(), z.unknown()),
+})
+
+/**
+ * A refinement request.
+ *
+ * `apply` defaults to false, so the dangerous half is the one you have to ask
+ * for. A plan is free, writes nothing, and is what the studio shows before
+ * the button exists.
+ */
+const RefineSchema = z.object({
+  notes: z.string().max(500).optional(),
+  fromDirectionId: z.string().max(64).optional(),
+  rungs: z
+    .object({
+      radius: z.number().int().min(0).max(16).optional(),
+      padding: z.number().int().min(0).max(16).optional(),
+      weight: z.number().int().min(0).max(16).optional(),
+      duration: z.number().int().min(0).max(16).optional(),
+    })
+    .optional(),
+  apply: z.boolean().default(false),
 })
 
 export type RunView = {
@@ -113,6 +139,13 @@ export type EngineServerOptions = {
   /** Where previews are written, and the origin they are served from. */
   artefactRoot?: string
   previewOrigin?: string
+  /**
+   * The decision log a refinement appends to.
+   *
+   * Optional: refining works without it, and without it the system stops
+   * learning from what you keep choosing, which is most of the point.
+   */
+  memoryPath?: string
 }
 
 export type EngineServer = {
@@ -127,6 +160,7 @@ export async function startEngineServer(opts: EngineServerOptions): Promise<Engi
   const systemDir = resolve(opts.systemDir ?? 'out/system')
   const artefactRoot = resolve(opts.artefactRoot ?? 'out/runs')
   const previewOrigin = opts.previewOrigin
+  const memoryPath = opts.memoryPath
   const workflowFor = (name: string) =>
     name in WORKFLOWS
       ? {
@@ -221,6 +255,73 @@ export async function startEngineServer(opts: EngineServerOptions): Promise<Engi
           return send(200, readSystem(systemDir))
         }
 
+        // --- the charter ----------------------------------------------
+        // Before the component route: "charter" would otherwise match it.
+        if (path === '/system/charter' || path === '/system/charter/preview') {
+          const located = findCharter(systemDir)
+          if (!located) {
+            return send(404, {
+              error:
+                'No charter found for this system. Looked for ATELIER_CHARTER, ' +
+                `${join(systemDir, 'charter.json')}, and ${join(systemDir, '..', 'charter.json')}.`,
+            })
+          }
+
+          const current = readCharterFile(located.path)
+          if (!current) {
+            return send(422, { error: `${located.path} is not a valid charter.` })
+          }
+
+          if (req.method === 'GET' && path === '/system/charter') {
+            return send(200, {
+              location: located,
+              charter: current,
+              fields: readCharterFields(current),
+              // Whether this is the charter that built the package, which is
+              // not the same question as whether a charter was found.
+              check: checkCharterMatches(systemDir, current, located.via),
+            })
+          }
+
+          if (req.method === 'POST') {
+            const parsed = CharterEditsSchema.safeParse(await body())
+            if (!parsed.success) {
+              return send(400, { error: 'Not a valid edit.', issues: parsed.error.issues })
+            }
+
+            const edited = applyCharterEdits(current, parsed.data)
+            if (!edited.ok) return send(422, { error: 'Refused.', problems: edited.problems })
+
+            // What this would do to what is already built — the three
+            // verdicts — computed the same way whether or not it is written.
+            const report = reportCharterEdit({
+              before: current,
+              after: edited.charter,
+              systemDir,
+            })
+
+            if (path === '/system/charter/preview') {
+              return send(200, {
+                location: located,
+                applied: edited.applied,
+                report,
+                fields: readCharterFields(edited.charter),
+                written: false,
+              })
+            }
+
+            const saved = writeCharterFile(located.path, edited.charter)
+            return send(200, {
+              location: located,
+              applied: edited.applied,
+              report,
+              fields: readCharterFields(edited.charter),
+              written: true,
+              backup: saved.backup,
+            })
+          }
+        }
+
         const component = /^\/system\/([a-z0-9-]+)$/.exec(path)
         if (req.method === 'GET' && component) {
           const found = readComponent(systemDir, component[1]!)
@@ -269,6 +370,59 @@ export async function startEngineServer(opts: EngineServerOptions): Promise<Engi
           return send(200, {
             url: `${previewOrigin.replace(/\/$/, '')}/${served}/index.html`,
           })
+        }
+
+        // --- refining a component in place ----------------------------
+        const refine = /^\/system\/([a-z0-9-]+)\/refine$/.exec(path)
+        if (req.method === 'POST' && refine) {
+          const name = refine[1]!
+          const parsed = RefineSchema.safeParse(await body())
+          if (!parsed.success) {
+            return send(400, { error: 'Not a valid refinement.', issues: parsed.error.issues })
+          }
+
+          const request = {
+            systemDir,
+            component: name,
+            notes: parsed.data.notes,
+            fromDirectionId: parsed.data.fromDirectionId,
+            rungs: parsed.data.rungs,
+          }
+
+          // Planning writes nothing, so the studio can show what a note means
+          // before anyone commits to it.
+          if (!parsed.data.apply) {
+            const plan = planRefinement(request)
+            return plan
+              ? send(200, { plan })
+              : send(404, { error: 'No such component in this system.' })
+          }
+
+          // Regenerating one component against a charter that did not build
+          // the others is how a system quietly stops being one. The check is
+          // handed over rather than enforced here, so that a refusal reaches
+          // the studio the same way every other refusal does.
+          const located = findCharter(systemDir)
+          const onFile = located ? readCharterFile(located.path) : null
+          const check = onFile
+            ? checkCharterMatches(systemDir, onFile, located!.via)
+            : {
+                verdict: 'foreign' as const,
+                matches: false,
+                reason: located
+                  ? `${located.path} is not a valid charter.`
+                  : 'No charter was found for this system.',
+              }
+
+          const applied = await applyRefinement({
+            ...request,
+            charterPath: located?.path,
+            charterCheck: check,
+            memoryPath,
+          })
+          return applied
+            ? send(200, applied)
+            : send(404, { error: 'No such component in this system.' })
         }
 
         send(404, { error: 'No such endpoint.' })

@@ -8,6 +8,8 @@
  * files for every framework, which is what stops adapters drifting apart.
  */
 
+import type { Rungs } from './directions.js'
+
 /** Where the component's behaviour comes from. See ADR-0013. */
 export type GenerationPath = 'shipped' | 'bespoke'
 
@@ -160,7 +162,20 @@ export type ComponentPlan = {
    * fan-out. Carried through to `meta.json` so a generated component records
    * which option a person actually chose.
    */
-  direction?: { id: string; label: string; rationale: string }
+  direction?: {
+    id: string
+    label: string
+    rationale: string
+    /**
+     * Where on each ladder this component sits.
+     *
+     * Recorded because a position is the only thing a *later* refinement can
+     * start from. Without it the package knows which direction was chosen and
+     * not what that direction was, so "make this one rounder" has nothing to
+     * add one to — and the studio found exactly that by producing `NaN`.
+     */
+    rungs: Rungs
+  }
 
   composition: Composition
   /** The root is first. */

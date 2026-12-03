@@ -2,11 +2,18 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Canvas } from '@/components/Canvas'
 import { CodeView } from '@/components/CodeView'
+import { RefinePanel } from '@/components/RefinePanel'
 import {
-  buildComponentPreview, groupFiles, readComponent, readFile,
+  buildComponentPreview, groupFiles, readCharter, readComponent, readFile,
 } from '@/lib/system'
 
-const TABS = ['canvas', 'code', 'tokens'] as const
+const TABS = ['canvas', 'code', 'tokens', 'refine'] as const
+const TAB_LABELS: Record<(typeof TABS)[number], string> = {
+  canvas: 'Canvas',
+  code: 'Code',
+  tokens: 'Tokens',
+  refine: 'Refine',
+}
 type Tab = (typeof TABS)[number]
 
 /**
@@ -30,10 +37,11 @@ export default async function ComponentPage({
   const groups = groupFiles(component.files)
   const selected = query.file ?? groups[0]?.files[0] ?? null
 
-  const [preview, file, tokensCss] = await Promise.all([
+  const [preview, file, tokensCss, charter] = await Promise.all([
     tab === 'canvas' ? buildComponentPreview(name) : Promise.resolve(null),
     tab === 'code' && selected ? readFile(name, selected) : Promise.resolve(null),
     tab === 'tokens' ? readFile(name, 'tokens.css') : Promise.resolve(null),
+    tab === 'refine' ? readCharter() : Promise.resolve(null),
   ])
 
   const href = (next: Tab) => `/components/${name}?tab=${next}`
@@ -73,7 +81,7 @@ export default async function ComponentPage({
       <nav className="tabs">
         {TABS.map((value) => (
           <Link key={value} href={href(value)} data-active={tab === value}>
-            {value === 'canvas' ? 'Canvas' : value === 'code' ? 'Code' : 'Tokens'}
+            {TAB_LABELS[value]}
           </Link>
         ))}
       </nav>
@@ -155,6 +163,10 @@ export default async function ComponentPage({
             </div>
           ) : null}
         </>
+      ) : null}
+
+      {tab === 'refine' ? (
+        <RefinePanel name={name} charter={charter?.check ?? null} />
       ) : null}
     </>
   )

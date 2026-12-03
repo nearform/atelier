@@ -31,6 +31,9 @@ export function Sidebar({
         <Link href="/" data-active={path === '/'}>
           Library
         </Link>
+        <Link href="/charter" data-active={path === '/charter'}>
+          Charter
+        </Link>
         <Link href="/new" data-active={path === '/new'}>
           New
         </Link>

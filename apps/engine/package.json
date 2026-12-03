@@ -10,7 +10,8 @@
     "start": "tsx src/main.ts",
     "mastra-studio": "mastra dev",
     "measure": "tsx scripts/measure-memory.mts",
-    "judge": "tsx scripts/measure-judge.mts"
+    "judge": "tsx scripts/measure-judge.mts",
+    "rebuild": "tsx scripts/rebuild-library.mts"
   },
   "dependencies": {
     "@atelier/charter": "workspace:*",

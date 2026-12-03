@@ -110,6 +110,21 @@ atelier/
 > escape it. Which system is served is `ATELIER_SYSTEM_DIR`, one at a time.
 > See [ADR-0024](adr/0024-the-studio-is-a-library-browser.md).
 
+> **Amended by M7.** The studio writes. Two routes change the workspace —
+> `POST /system/charter` and `POST /system/:name/refine` with `apply: true` —
+> and each has a planning twin that writes nothing: `/system/charter/preview`
+> returns the three verdicts, and the refine route without `apply` returns the
+> plan. `apply` defaults to false.
+>
+> A successful component pass now writes `charter.json` into the package
+> beside `DESIGN.md`, so the package is self-describing, and the engine checks
+> that the charter it found compiles to the package's own `tokens.css`. The
+> check has three answers — `matches`, `ahead` (the package's own charter,
+> edited since) and `foreign` (found beside it, never built it) — and only
+> `foreign` refuses.
+> See [ADR-0026](adr/0026-the-studio-writes.md) and
+> [ADR-0027](adr/0027-a-package-carries-its-own-charter.md).
+
 Why two apps rather than one Next.js app with the agents inside it: the agent
 workflows are long-running and stateful, and Next.js route handlers are a hostile
 environment for that. Mastra's own server already gives us durable runs, SSE

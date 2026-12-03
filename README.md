@@ -111,10 +111,10 @@ here, because that is what it is for.
 
 ## Status
 
-**M0 through M6** (2026-12-03). The substrate is proven, the charter
+**M0 through M7** (2026-12-03). The substrate is proven, the charter
 pipeline is built, components are generated and verified in five frameworks,
 the human-in-the-loop studio runs end to end, the system learns what a project
-keeps choosing — and the result is a library you can browse.
+keeps choosing — and the result is a library you can browse, and change.
 
 ```bash
 pnpm dev     # engine on :4111, previews on :4312, studio on :3000
@@ -126,6 +126,14 @@ ATELIER_SYSTEM_DIR=out/system pnpm dev
 The studio opens on the **library**: every generated component, with a page
 each showing the live preview (story by story, light or dark), every emitted
 file across all five adapters, and the tokens that component declares.
+
+It also **writes**. The Charter page edits the design rules and shows what the
+edit would do to every component you have already built — unaffected, advisory
+or breaking — before you save it. A component's **Refine** tab takes notes in
+the revision vocabulary (`rounder`, `tighter`, `snappier`), says which words it
+understood and which axes are already at the end of their ladder, and then
+re-runs the whole pass through every gate. Every write has a planning twin that
+writes nothing, and the planning one is what runs as you type.
 
 ```bash
 # A system: three looks, a specimen each, one locked charter.

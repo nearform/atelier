@@ -182,6 +182,17 @@ export async function runComponentPass(
     )
     written.push('DESIGN.md')
 
+    // The package carries the charter that produced it.
+    //
+    // `tokens.css` is the *compiled* result and the compilation is one-way,
+    // so without this the package cannot be regenerated, cannot be checked
+    // against the rules it claims to follow, and a charter found lying next
+    // to it is a guess. One was found lying next to this project's own output
+    // and it was the wrong one — same name, different type scale — which
+    // nothing noticed until something tried to regenerate from it.
+    writeFileSync(join(outRoot, 'charter.json'), `${JSON.stringify(charter, null, 2)}\n`, 'utf8')
+    written.push('charter.json')
+
     return { ok: true, plan, findings: staged.findings, written }
   } finally {
     rmSync(staged.dir, { recursive: true, force: true })

@@ -23,7 +23,7 @@ export type ComponentSummary = {
   variants: string[]
   states: string[]
   tokenCount: number
-  direction?: { id: string; label: string; rationale: string }
+  direction?: { id: string; label: string; rationale: string; rungs?: Record<string, number> }
   verified?: { typecheck: boolean; rendered: boolean; behaviour: string | null }
   generatedAt?: string
   /** Files in the component directory, relative to it. */
