@@ -195,3 +195,25 @@ export async function enginePost<T>(
   })
   return { ok: response.ok, status: response.status, body: (await response.json()) as T }
 }
+
+export type SystemRefinePlan = {
+  entries: Array<{ name: string; displayName: string; plan: RefinePlan }>
+  moving: string[]
+  settled: string[]
+  blocked: string[]
+  vocabulary: Record<string, { axis: Axis; delta: number }>
+  catalogue: Direction[]
+  ladders: Record<Axis, number>
+}
+
+export type SystemRefineResult = {
+  plan: SystemRefinePlan
+  run?: {
+    ok: boolean
+    components: Array<{ name: string; ok: boolean; findings: Finding[] }>
+    written: string[]
+    /** Set when every component was staged and none was written. */
+    abandoned?: string
+  }
+  refused?: string
+}

@@ -386,3 +386,79 @@ describe('a refinement is a decision the project remembers', () => {
     expect(readFileSync(memoryPath, 'utf8')).toBe(before)
   })
 })
+
+describe('refining the whole system', () => {
+  test('plans every component, sorted into what would happen to each', async () => {
+    const body = await json('/system/refine', {
+      notes: 'tighter',
+      fromDirectionId: 'expressive',
+    }).then((r) => r.json())
+
+    // Every component in the system gets its own plan, from the same start.
+    expect(body.plan.entries.map((e: { name: string }) => e.name).sort()).toEqual([
+      'broken',
+      'button',
+      'legacy',
+      'switch',
+    ])
+    expect(body.plan.moving.sort()).toEqual(['broken', 'button', 'legacy', 'switch'])
+    expect(body.plan.blocked).toEqual([])
+  })
+
+  test('without a starting direction, each plans from its own position', async () => {
+    const body = await json('/system/refine', { notes: 'rounder' }).then((r) => r.json())
+    // Only `button` has a usable recorded direction in this fixture.
+    expect(body.plan.moving).toEqual(['button'])
+    expect(body.plan.blocked.sort()).toEqual(['broken', 'legacy', 'switch'])
+  })
+
+  test('refuses when nothing would move, without staging anything', async () => {
+    const body = await json('/system/refine', {
+      notes: 'not a word it knows',
+      apply: true,
+    }).then((r) => r.json())
+    expect(body.run).toBeUndefined()
+    expect(body.refused).toContain('Nothing would change')
+  })
+
+  test('refuses a foreign charter before staging', async () => {
+    const { applySystemRefinement } = await import('../src/refine.js')
+    const result = await applySystemRefinement({
+      systemDir,
+      notes: 'tighter',
+      fromDirectionId: 'expressive',
+      charterPath,
+      charterCheck: { verdict: 'foreign', matches: false, reason: 'Not this package.' },
+    })
+    expect(result.run).toBeUndefined()
+    expect(result.refused).toContain('refused')
+  })
+})
+
+describe('DESIGN.md describes the run that produced it', () => {
+  // The pass writes DESIGN.md from memory, and the decision was recorded
+  // afterwards — so the document it had just rewritten was always missing the
+  // refinement that caused it. Off by exactly one, every time.
+  const memoryPath = join(root, 'design-doc-memory.json')
+
+  test('the decision that caused the rewrite is in it', { timeout: 120_000 }, async () => {
+    const { applyRefinement } = await import('../src/refine.js')
+    const { compile, emitCss } = await import('@atelier/charter')
+    writeFileSync(join(systemDir, 'src', 'tokens.css'), emitCss(compile(pristine)))
+
+    const result = await applyRefinement({
+      systemDir,
+      component: 'button',
+      notes: 'bolder',
+      fromDirectionId: 'quiet',
+      charterPath,
+      charterCheck: { verdict: 'matches', matches: true },
+      memoryPath,
+    })
+    expect(result!.run?.ok).toBe(true)
+
+    const doc = readFileSync(join(systemDir, 'DESIGN.md'), 'utf8')
+    expect(doc).toContain('## Decisions')
+    expect(doc).toMatch(/\|\s*`button`\s*\|/)
+  })
+})

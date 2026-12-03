@@ -9,14 +9,14 @@
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { loadMemory } from '@atelier/memory'
+import { loadMemory, type ProjectMemory } from '@atelier/memory'
 import { emitDesignDoc } from './design-doc.js'
 import { compile, parseCharter, type Charter, type Compiled } from '@atelier/charter'
 import {
   directionById, planComponent, planDirection, type ComponentPlan, type Direction,
 } from '@atelier/forge-kit'
 import { formatFinding, type Finding } from '@atelier/critic'
-import { stageAndCheck, writeAll } from './stage.js'
+import { stageAndCheck, writeAll, type EmittedFile } from './stage.js'
 
 export type ComponentRunOptions = {
   charterPath: string
@@ -83,14 +83,34 @@ export function loadCharter(
  * Run the pass and return a result rather than an exit code, so the CLI, the
  * Mastra workflow and the tests can all share one implementation.
  */
-export async function runComponentPass(
-  opts: ComponentRunOptions & { log?: (line: string) => void },
-): Promise<ComponentRunResult> {
-  const log = opts.log ?? (() => {})
+export type StagedComponent = {
+  ok: boolean
+  plan?: ComponentPlan
+  findings: Finding[]
+  /** Ready to write, with `verified` already folded into `meta.json`. */
+  files: EmittedFile[]
+  /** The temp directory the caller must remove. */
+  dir?: string
+}
 
-  const loaded = loadCharter(opts.charterPath)
-  if (!loaded.ok) return { ok: false, findings: loaded.findings, written: [] }
-  const { charter, compiled } = loaded
+/**
+ * Everything a pass does except write.
+ *
+ * Separated so that a *system* refinement can stage every component and write
+ * none of them unless all of them clear. One component at a time is atomic
+ * per component; eight components at a time has to be atomic across the eight,
+ * or a single failure leaves a library where seven things agree and one does
+ * not — silently, because each individual pass succeeded.
+ */
+export async function stageComponent(
+  opts: Omit<ComponentRunOptions, 'charterPath' | 'memory'> & {
+    charter: Charter
+    compiled: Compiled
+    log?: (line: string) => void
+  },
+): Promise<StagedComponent> {
+  const log = opts.log ?? (() => {})
+  const { charter, compiled } = opts
 
   const direction =
     opts.direction ?? (opts.directionId ? directionById(opts.directionId) : undefined)
@@ -105,7 +125,7 @@ export async function runComponentPass(
           fix: 'Use a direction id from the fan-out that produced the choice.',
         },
       ],
-      written: [],
+      files: [],
     }
   }
 
@@ -124,7 +144,7 @@ export async function runComponentPass(
           fix: 'Add the component to the catalogue, or run with a model planner.',
         },
       ],
-      written: [],
+      files: [],
     }
   }
 
@@ -146,56 +166,101 @@ export async function runComponentPass(
     log,
   })
 
+  const blocking = staged.findings.filter((f) => f.severity <= 1)
+  if (blocking.length) {
+    return { ok: false, plan, findings: staged.findings, files: [], dir: staged.dir }
+  }
+
+  // The package records how it was verified, so DESIGN.md can describe what
+  // happened rather than what usually happens.
+  const metaPath = join('src', plan.name, 'meta.json')
+  const files = staged.files.map((file) =>
+    file.path === metaPath
+      ? {
+          ...file,
+          contents: `${JSON.stringify(
+            { ...JSON.parse(file.contents), verified: staged.verified },
+            null,
+            2,
+          )}\n`,
+        }
+      : file,
+  )
+
+  return { ok: true, plan, findings: staged.findings, files, dir: staged.dir }
+}
+
+/**
+ * Write staged files, then the two documents derived from the whole package.
+ *
+ * `DESIGN.md` and `charter.json` describe the package rather than any one
+ * component, so they are written once, after everything else, from whatever
+ * is on disk at that moment.
+ */
+export function commitStaged(opts: {
+  outDir: string
+  charter: Charter
+  files: EmittedFile[]
+  /** Already loaded, so the caller can record a decision *before* this runs. */
+  memory?: ProjectMemory
+}): string[] {
+  const outRoot = resolve(opts.outDir)
+  mkdirSync(outRoot, { recursive: true })
+  const written = writeAll(outRoot, opts.files)
+
+  // Rewritten on every successful pass, so it cannot drift from the package
+  // it describes. Every sentence in it is derived from a file beside it.
+  writeFileSync(
+    join(outRoot, 'DESIGN.md'),
+    emitDesignDoc({ charter: opts.charter, systemDir: outRoot, memory: opts.memory }),
+    'utf8',
+  )
+  written.push('DESIGN.md')
+
+  // The package carries the charter that produced it.
+  //
+  // `tokens.css` is the *compiled* result and the compilation is one-way, so
+  // without this the package cannot be regenerated, cannot be checked against
+  // the rules it claims to follow, and a charter found lying next to it is a
+  // guess. One was found lying next to this project's own output and it was
+  // the wrong one — same name, different type scale — which nothing noticed
+  // until something tried to regenerate from it.
+  writeFileSync(
+    join(outRoot, 'charter.json'),
+    `${JSON.stringify(opts.charter, null, 2)}\n`,
+    'utf8',
+  )
+  written.push('charter.json')
+
+  return written
+}
+
+export async function runComponentPass(
+  opts: ComponentRunOptions & { log?: (line: string) => void },
+): Promise<ComponentRunResult> {
+  const loaded = loadCharter(opts.charterPath)
+  if (!loaded.ok) return { ok: false, findings: loaded.findings, written: [] }
+  const { charter, compiled } = loaded
+
+  const staged = await stageComponent({ ...opts, charter, compiled })
   try {
-    const blocking = staged.findings.filter((f) => f.severity <= 1)
-    if (blocking.length) return { ok: false, plan, findings: staged.findings, written: [] }
+    if (!staged.ok) {
+      return { ok: false, plan: staged.plan, findings: staged.findings, written: [] }
+    }
 
-    // The package records how it was verified, so DESIGN.md can describe
-    // what happened rather than what usually happens.
-    const metaPath = join('src', plan.name, 'meta.json')
-    const files = staged.files.map((file) =>
-      file.path === metaPath
-        ? {
-            ...file,
-            contents: `${JSON.stringify(
-              { ...JSON.parse(file.contents), verified: staged.verified },
-              null,
-              2,
-            )}\n`,
-          }
-        : file,
-    )
-
-    const outRoot = resolve(opts.outDir)
-    mkdirSync(outRoot, { recursive: true })
-    const written = writeAll(outRoot, files)
-
-    // Rewritten on every successful pass, so it cannot drift from the package
-    // it describes. Every sentence in it is derived from a file beside it.
     const memory = opts.memory
       ? loadMemory(opts.memory.path, opts.memory.system).memory
       : undefined
-    writeFileSync(
-      join(outRoot, 'DESIGN.md'),
-      emitDesignDoc({ charter, systemDir: outRoot, memory }),
-      'utf8',
-    )
-    written.push('DESIGN.md')
+    const written = commitStaged({
+      outDir: opts.outDir,
+      charter,
+      files: staged.files,
+      memory,
+    })
 
-    // The package carries the charter that produced it.
-    //
-    // `tokens.css` is the *compiled* result and the compilation is one-way,
-    // so without this the package cannot be regenerated, cannot be checked
-    // against the rules it claims to follow, and a charter found lying next
-    // to it is a guess. One was found lying next to this project's own output
-    // and it was the wrong one — same name, different type scale — which
-    // nothing noticed until something tried to regenerate from it.
-    writeFileSync(join(outRoot, 'charter.json'), `${JSON.stringify(charter, null, 2)}\n`, 'utf8')
-    written.push('charter.json')
-
-    return { ok: true, plan, findings: staged.findings, written }
+    return { ok: true, plan: staged.plan, findings: staged.findings, written }
   } finally {
-    rmSync(staged.dir, { recursive: true, force: true })
+    if (staged.dir) rmSync(staged.dir, { recursive: true, force: true })
   }
 }
 

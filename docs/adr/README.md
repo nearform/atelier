@@ -36,3 +36,4 @@ once accepted; a changed mind produces a new record that supersedes the old one.
 | [0025](0025-a-contract-between-strangers-needs-a-name.md) | A contract between packages that never meet needs a name and a test | Accepted |
 | [0026](0026-the-studio-writes.md) | The studio writes, and every write has a free rehearsal | Accepted |
 | [0027](0027-a-package-carries-its-own-charter.md) | A package carries the charter that produced it, and says where it sits | Accepted |
+| [0028](0028-atomicity-follows-the-decision.md) | Atomicity follows the unit of the decision | Accepted |

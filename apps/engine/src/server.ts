@@ -24,7 +24,9 @@ import { buildPreview } from '@atelier/preview'
 import { toolingModules } from '@atelier/pipeline'
 import { readComponent, readComponentFile, readSystem } from './system.js'
 import { checkCharterMatches, findCharter, readCharterFile, writeCharterFile } from './charter-file.js'
-import { applyRefinement, planRefinement } from './refine.js'
+import {
+  applyRefinement, applySystemRefinement, planRefinement, planSystemRefinement,
+} from './refine.js'
 import { applyCharterEdits, readCharterFields } from '@atelier/charter'
 import { reportCharterEdit } from '@atelier/pipeline'
 import { CharterEditsSchema } from '@atelier/contracts'
@@ -370,6 +372,49 @@ export async function startEngineServer(opts: EngineServerOptions): Promise<Engi
           return send(200, {
             url: `${previewOrigin.replace(/\/$/, '')}/${served}/index.html`,
           })
+        }
+
+        // --- refining the whole system --------------------------------
+        // Before the per-component route, and a different shape anyway: one
+        // decision applied to every component, written all or not at all.
+        if (req.method === 'POST' && path === '/system/refine') {
+          const parsed = RefineSchema.safeParse(await body())
+          if (!parsed.success) {
+            return send(400, { error: 'Not a valid refinement.', issues: parsed.error.issues })
+          }
+
+          const request = {
+            systemDir,
+            notes: parsed.data.notes,
+            fromDirectionId: parsed.data.fromDirectionId,
+            rungs: parsed.data.rungs,
+          }
+
+          if (!parsed.data.apply) {
+            return send(200, { plan: planSystemRefinement(request) })
+          }
+
+          const located = findCharter(systemDir)
+          const onFile = located ? readCharterFile(located.path) : null
+          const check = onFile
+            ? checkCharterMatches(systemDir, onFile, located!.via)
+            : {
+                verdict: 'foreign' as const,
+                matches: false,
+                reason: located
+                  ? `${located.path} is not a valid charter.`
+                  : 'No charter was found for this system.',
+              }
+
+          return send(
+            200,
+            await applySystemRefinement({
+              ...request,
+              charterPath: located?.path,
+              charterCheck: check,
+              memoryPath,
+            }),
+          )
         }
 
         // --- refining a component in place ----------------------------

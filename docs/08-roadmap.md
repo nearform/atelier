@@ -901,12 +901,41 @@ A refinement is now recorded as a decision — the component, the rungs, and the
 notes that produced them — and `DESIGN.md`'s decisions table fills in. A
 *refused* refinement records nothing, which has its own test.
 
+### One decision, one outcome
+
+M7's first version was per-component, and its own "what this does not have"
+said so: *one component at a time*. Making the library coherent then meant
+applying the same direction eight times by hand, and the result looked right
+only because the same choice was made eight times without a mistake.
+
+The guarantee was the real problem. A pass is atomic *per component*; run
+eight times, that is worth much less than it sounds. A failure on the seventh
+leaves six moved and two not, with every individual pass reporting success.
+
+`refineSystem` stages every component — through every gate — and writes
+nothing unless all of them clear. The test asserts it as bytes: snapshot the
+package, run a refinement where one component cannot be planned, snapshot
+again, and require the two to be identical. The studio's **Refine system**
+page shows what would happen to each component first: how many move, how many
+are already there, and which have no ladder position to move from.
+[ADR-0028](adr/0028-atomicity-follows-the-decision.md)
+
+### DESIGN.md was always missing the decision that rewrote it
+
+The pass writes `DESIGN.md` from project memory; the refinement recorded its
+decision *afterwards*. So the document a refinement had just rewritten was
+missing that refinement — off by exactly one, every time, in a file whose
+whole purpose is to record what was chosen and why.
+
+Found by reading it: memory held eight decisions and the table listed seven.
+The system route records before it commits; the single-component route
+rewrites the document after saving.
+
 ### What M7 does not have
 
-Applying a refinement holds an HTTP request open for several seconds; it
-should be a run with an id, like every other pass. It is one component at a
-time, so after a charter edit the other seven are knowingly behind and the
-only way forward is to refine each one. There is no undo: the charter keeps a
+Applying a refinement holds an HTTP request open for several seconds — longer
+for a system-wide one — and it should be a run with an id, like every other
+pass. There is no undo: the charter keeps a
 single backup, a regenerated component keeps nothing, and the honest answer —
 version control — is not said loudly enough in the product.
 

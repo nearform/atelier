@@ -347,3 +347,5 @@ button.primary:hover:not(:disabled) { filter: brightness(1.08); }
 .ladder-value[data-moved='true'] { color: var(--accent); font-weight: 600; }
 
 .notice[data-tone='ok'] { border-left-color: var(--ok); }
+
+tr[data-dim="true"] td { opacity: 0.62; }

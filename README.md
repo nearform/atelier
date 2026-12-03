@@ -132,8 +132,11 @@ edit would do to every component you have already built — unaffected, advisory
 or breaking — before you save it. A component's **Refine** tab takes notes in
 the revision vocabulary (`rounder`, `tighter`, `snappier`), says which words it
 understood and which axes are already at the end of their ladder, and then
-re-runs the whole pass through every gate. Every write has a planning twin that
-writes nothing, and the planning one is what runs as you type.
+re-runs the whole pass through every gate. **Refine system** applies one change
+to every component at once — staged through every gate first and written all
+together or not at all, so a single failure leaves the package exactly as it
+was. Every write has a planning twin that writes nothing, and the planning one
+is what runs as you type.
 
 ```bash
 # A system: three looks, a specimen each, one locked charter.

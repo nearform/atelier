@@ -26,8 +26,11 @@ import {
   REVISION_VOCABULARY, type Axis, type Direction, type Nudge, type Rungs,
 } from '@atelier/forge-kit'
 import { loadMemory, remember, saveMemory } from '@atelier/memory'
-import { runComponentPass, type ComponentRunResult } from '@atelier/pipeline'
-import { readComponent } from './system.js'
+import {
+  refineSystem, refreshDesignDoc, runComponentPass,
+  type ComponentRunResult, type SystemRefineResult,
+} from '@atelier/pipeline'
+import { readComponent, readSystem } from './system.js'
 
 /** Words the vocabulary does not contain. Reported, never silently dropped. */
 function unrecognised(notes: string): string[] {
@@ -274,23 +277,155 @@ export async function applyRefinement(
   let remembered: string | undefined
   if (run.ok && request.memoryPath) {
     const loaded = loadMemory(request.memoryPath, packageName)
-    remembered = saveMemory(
-      request.memoryPath,
-      remember(loaded.memory, {
-        component: request.component,
-        chosen: plan.to.id,
-        rungs: plan.to.rungs,
-        // Nothing was offered and passed over: this is a direct instruction,
-        // not a choice between candidates. Recording an empty list says that.
-        rejected: [],
-        rounds: 1,
-        notes: request.notes?.trim() || undefined,
-      }),
-    )
+    const memory = remember(loaded.memory, {
+      component: request.component,
+      chosen: plan.to.id,
+      rungs: plan.to.rungs,
+      // Nothing was offered and passed over: this is a direct instruction,
+      // not a choice between candidates. Recording an empty list says that.
+      rejected: [],
+      rounds: 1,
+      notes: request.notes?.trim() || undefined,
+    })
+    remembered = saveMemory(request.memoryPath, memory)
+
+    // The pass wrote DESIGN.md from memory *before* this decision existed, so
+    // the document it just rewrote was missing the very refinement that
+    // produced it — every time, by one. Rewriting it here is the cheap fix;
+    // the system route avoids the problem by recording before it commits.
+    refreshDesignDoc({ outDir: root, charterPath, memory })
   }
 
   return {
     plan,
     run: { ok: run.ok, written: run.written, findings: run.findings, remembered },
   }
+}
+
+// --- the whole system at once --------------------------------------------
+
+export type SystemPlanEntry = {
+  name: string
+  displayName: string
+  plan: RefinePlan
+}
+
+export type SystemRefinePlan = {
+  /** Every component, with its own plan. */
+  entries: SystemPlanEntry[]
+  /** Those that would actually change. */
+  moving: string[]
+  /** Those already where the notes would put them. */
+  settled: string[]
+  /** Those with no ladder position to start from, so nothing to nudge. */
+  blocked: string[]
+  vocabulary: Record<string, { axis: Axis; delta: number }>
+  catalogue: Direction[]
+  ladders: Record<Axis, number>
+}
+
+/**
+ * Plan the same change across every component.
+ *
+ * Each component is planned individually and from *its own* starting point,
+ * so "tighter" means one step down from wherever each one sits rather than a
+ * single shared destination. Giving a `fromDirectionId` is what makes it a
+ * shared destination, and that is the usual intent of a system-wide change.
+ */
+export function planSystemRefinement(request: Omit<RefineRequest, 'component'>): SystemRefinePlan {
+  const system = readSystem(request.systemDir)
+
+  const entries = system.components.flatMap((component) => {
+    const plan = planRefinement({ ...request, component: component.name })
+    return plan ? [{ name: component.name, displayName: component.displayName, plan }] : []
+  })
+
+  return {
+    entries,
+    moving: entries.filter((e) => e.plan.to && e.plan.moved).map((e) => e.name),
+    settled: entries.filter((e) => e.plan.from && !e.plan.moved).map((e) => e.name),
+    blocked: entries.filter((e) => !e.plan.from).map((e) => e.name),
+    vocabulary: REVISION_VOCABULARY,
+    catalogue: DIRECTIONS,
+    ladders: LADDER_LENGTH,
+  }
+}
+
+export type SystemRefineApplyResult = {
+  plan: SystemRefinePlan
+  run?: SystemRefineResult
+  refused?: string
+}
+
+/** Apply one change to every component that can take it. All, or none. */
+export async function applySystemRefinement(
+  request: Omit<RefineRequest, 'component'> & {
+    charterPath?: string
+    charterCheck?: { verdict: 'matches' | 'ahead' | 'foreign'; matches: boolean; reason?: string }
+    memoryPath?: string
+  },
+): Promise<SystemRefineApplyResult> {
+  const plan = planSystemRefinement(request)
+
+  const movers = plan.entries.filter((entry) => entry.plan.to && entry.plan.moved)
+  if (!movers.length) {
+    return {
+      plan,
+      refused: plan.blocked.length === plan.entries.length
+        ? 'No component has a ladder position to start from. Choose a direction to start from.'
+        : 'Nothing would change. Every component is already where this would put it, or no ' +
+          'note was understood.',
+    }
+  }
+
+  if (request.charterCheck?.verdict === 'foreign') {
+    return { plan, refused: `${request.charterCheck.reason} Regenerating is refused.` }
+  }
+  if (!request.charterPath) {
+    return { plan, refused: 'No charter found for this system. A pass cannot run without one.' }
+  }
+
+  const root = resolve(request.systemDir)
+  let packageName = '@atelier/ui'
+  try {
+    packageName =
+      (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { name?: string }).name ??
+      packageName
+  } catch {
+    /* a package without a name still regenerates; it keeps the default */
+  }
+
+  // Record the decisions *before* committing, so `DESIGN.md` — which is
+  // written from memory at commit time — describes the run that produced it.
+  // Writing it first and recording after is an off-by-one that leaves every
+  // refinement's own decision out of the document it just rewrote.
+  if (request.memoryPath) {
+    const loaded = loadMemory(request.memoryPath, packageName)
+    let memory = loaded.memory
+    for (const entry of movers) {
+      memory = remember(memory, {
+        component: entry.name,
+        chosen: entry.plan.to!.id,
+        rungs: entry.plan.to!.rungs,
+        rejected: [],
+        rounds: 1,
+        notes: request.notes?.trim() || undefined,
+      })
+    }
+    saveMemory(request.memoryPath, memory)
+  }
+
+  const run = await refineSystem({
+    charterPath: resolve(request.charterPath),
+    outDir: root,
+    packageName,
+    items: movers.map((entry) => ({
+      name: entry.name,
+      brief: readComponent(request.systemDir, entry.name)?.brief ?? entry.displayName,
+      direction: entry.plan.to!,
+    })),
+    memory: request.memoryPath ? { path: request.memoryPath, system: packageName } : undefined,
+  })
+
+  return { plan, run }
 }

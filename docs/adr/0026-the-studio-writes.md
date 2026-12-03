@@ -92,8 +92,13 @@ the file.
 **Bad.** Applying a refinement takes several seconds and holds an HTTP request
 open for all of them. It should be a run with an id, like every other pass.
 
-**Bad.** One component at a time. After a charter edit the other components are
-knowingly behind, and the only way forward is to refine each one.
+~~**Bad.** One component at a time. After a charter edit the other components
+are knowingly behind, and the only way forward is to refine each one.~~
+**Addressed the same day** by
+[ADR-0028](0028-atomicity-follows-the-decision.md): a system-wide refinement
+stages every component and writes all or none. Doing it by hand eight times
+first is what showed that the missing piece was the *guarantee*, not the
+convenience.
 
 **Unresolved.** There is no undo. The charter keeps one backup; a regenerated
 component keeps nothing, because the gate it passed is the only guarantee
