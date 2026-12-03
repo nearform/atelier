@@ -197,7 +197,7 @@ charter, so you can read it, edit it, delete it or commit it
 | `critic` | Token discipline, rendered checks, behavioural contracts, the judge | 75 |
 | `forge-kit` | The `ComponentPlan`, the catalogue, design directions, four emitters | 47 |
 | `memory` | A project's decisions, and what they suggest next | 11 |
-| `parity` | Six frameworks and four emitted adapters, compared | 65 |
+| `parity` | Six frameworks and five emitted adapters, compared | 71 |
 | `preview` | esbuild → a sandboxed document on its own origin | 11 |
 | `pipeline` | The two passes, the fan-out, the edit report, `DESIGN.md` | 30 |
 | `engine` | Both workflows, their suspensions, `criticAgent`, and the studio's API | 37 |
@@ -222,21 +222,23 @@ behavioural contract. Not the HTML: a web component must wrap its control in a
 host element, and that host says `role="none"` precisely so it is not in the
 accessibility tree.
 
-The pass emits **React, Vue, Solid and Svelte** — `@acme/ui/button`,
-`@acme/ui/vue/button`, `@acme/ui/solid/button`, `@acme/ui/svelte/button` —
-with every peer but the core optional, because a package that ships four
-frameworks must not make a Vue app install React to use a button. Each one is
-rendered and compared against React's before it is believed.
+The pass emits **React, Vue, Solid, Svelte and Angular** — `@acme/ui/button`,
+`@acme/ui/vue/button`, and so on — with every peer but the core optional,
+because a package that ships five frameworks must not make a Vue app install
+React to use a button. Each one is rendered and compared against React's
+before it is believed.
 
-Web Components and Angular are probed and not emitted. Neither has a wrapper
-component to generate: a custom element is registered by importing it, and
-Angular's adapter is a set of *directives* that attach to elements the
-consumer writes. Both would be a different shape of output rather than a sixth
-copy of the same template.
+Angular's adapter is shaped differently, because UI SDK's is: it ships
+directives, so ours is a component with an *attribute selector* that attaches
+to the same host — `<button uiButton atButton>` — leaving no extra node in the
+DOM.
 
-Angular is also where [the roadmap](docs/08-roadmap.md) records an estimate
-that was wrong. It said twice that probing Angular needed a toolchain an order
-of magnitude heavier than the rest; it passed on the first attempt, because
+Web Components are probed and not emitted: there is no file to generate, since
+a custom element is registered by importing it.
+
+Angular is where [the roadmap](docs/08-roadmap.md) records an estimate that
+was wrong. It said twice that probing Angular needed a toolchain an order of
+magnitude heavier than the rest; it passed on the first attempt, because
 directives have no templates to compile and Angular 21 runs zoneless.
 
 Writing the second non-React adapter found a bug in the first. A checkbox's
@@ -270,7 +272,7 @@ glossed ([ADR-0021](docs/adr/0021-the-judge-is-wired.md)).
 `charterAgent`, `scribeAgent`, `behaviourAgent`, `primitiveAgent` and
 `stylistAgent` remain seams: a fan-out that takes directions as an argument, a
 system pass that takes whole looks, and an emitter that writes the structure
-prose would go into. All **516 tests** run with no model call — which is
+prose would go into. All **524 tests** run with no model call — which is
 [docs/07](docs/07-engineering-standards.md)'s rule that a model call never
 gates a pull request.
 

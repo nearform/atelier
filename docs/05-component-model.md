@@ -95,6 +95,7 @@ src/combobox/
   solid.ts               generated adapter
   Combobox.svelte        generated adapter        (one file per part)
   svelte.ts              the Svelte index
+  angular.ts             generated adapter        (attribute-selector)
   web-component.ts       generated adapter        (probed, not emitted)
   combobox.stories.tsx   one story per state in the matrix
   combobox.test.ts       behaviour + accessibility assertions
@@ -174,9 +175,13 @@ Angular was the one this document expected to fail, and the expectation was
 wrong: its adapter ships directives rather than templated components, so there
 is no template in the library to compile, and Angular 21 runs zoneless.
 
-**Emitted today: React, Vue, Solid and Svelte.** Web Components are proven
-and not generated, because there is no wrapper component to generate — a
-custom element is registered by importing it.
+**Emitted today: React, Vue, Solid, Svelte and Angular.** Web Components are
+proven and not generated, because there is no file to generate — a custom
+element is registered by importing it.
+
+Angular's is shaped differently from the rest: its adapter is directives, so
+ours is a component with an attribute selector that attaches to the same host
+element rather than wrapping anything.
 
 An emitter is a separate promise from a probe, and the two should not be
 confused: a probe says the library works, an emitter says *our template*

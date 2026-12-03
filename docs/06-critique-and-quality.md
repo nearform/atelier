@@ -76,12 +76,37 @@ finding with a severity and, where possible, a fix.
 | `overflow` | Content clips or overlaps at 320px, 768px and 1440px | P1 |
 | `rtl` | Layout breaks under `dir="rtl"` | P2 |
 
-**`adapter-parity` earns its place.** [M0](09-m0-findings.md) found a bug that
-typechecked and passed every React test: state derived from an option was not
-re-derived in `sync`, which React hides (options arrive on the first render) and
-custom elements expose (object props arrive after construction). Rendering the
-same primitive in two adapters and comparing is the only check that finds that
-class of bug, and a generator will produce it.
+**`adapter-parity` earns its place, and now exists.**
+[M0](09-m0-findings.md) found a bug that typechecked and passed every React
+test: state derived from an option was not re-derived in `sync`, which React
+hides (options arrive on the first render) and custom elements expose (object
+props arrive after construction). Rendering the same primitive in two adapters
+and comparing is the only check that finds that class of bug, and a generator
+will produce it.
+
+`packages/parity` does this two ways. It renders the same UI SDK primitive in
+React, Vue, Svelte, Solid, Web Components and Angular; and it renders every
+adapter *this product emits* — React, Vue, Solid, Svelte, Angular — side by
+side. The second is where our own mistakes live: a dropped nested part, a
+class overwritten rather than merged, a variant attribute on the wrong
+element. All of them typecheck.
+
+Parity is measured on **what assistive technology and a keyboard can tell
+apart**: exposed nodes with their roles, slots, tab stops and `aria-*`, plus
+the pattern's own behavioural contract. Not the HTML. A web component must
+wrap its control in a host element, and that host carries `role="none"` — "I
+am not in the accessibility tree" — so counting it as a difference would be
+misreading ARIA rather than finding a bug
+([ADR-0022](adr/0022-parity-is-the-accessibility-tree.md)).
+
+**And one instrument is not enough.** A checkbox's tick is `aria-hidden`, so
+it is correctly absent from that comparison — which means an adapter can
+render it with mangled attribute names and nothing notices. One did: a JSX
+string put through `innerHTML` produced `strokewidth="{2}"` instead of
+`stroke-width="2"`, and the tick came out at the wrong weight. So parity also
+compares the attribute *names* each adapter puts on the elements the
+accessibility tree cannot see
+([ADR-0023](adr/0023-decorative-markup-needs-its-own-instrument.md)).
 
 **Part of ARIA conformance is already free.** UI SDK's types tie a slot's
 declared `role` to the attributes and handlers it must provide, so a primitive

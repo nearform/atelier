@@ -566,9 +566,9 @@ Per-context memory is the obvious next thing.
 - [x] Capability probes for **all five** non-React adapters — Vue, Svelte,
       Solid, Web Components and Angular — rendering a fixture and asserting
       accessibility and keyboard parity with React.
-- [x] Emitters for React, Vue, Solid and Svelte.
+- [x] Emitters for every adapter with a component to emit: **React, Vue,
+      Solid, Svelte and Angular**.
 - [x] Per-framework export entries in the generated `package.json`.
-- [ ] An Angular emitter. It passed its probe, so it is now a candidate.
 
 ```
             button        switch        tabs
@@ -606,24 +606,22 @@ contract runs against all five adapters through `data-slot`. The refactor also
 turned up `.at-switchinput[type="checkbox"]` — a selector that could never
 match anything.
 
-### Four emitters
+### Five emitters
 
-The pass emits `react.tsx`, `vue.ts`, `solid.ts` and a set of `.svelte` files
-from the same `ComponentPlan`, with export entries to match —
-`@acme/ui/button`, `@acme/ui/vue/button`, `@acme/ui/solid/button`,
-`@acme/ui/svelte/button`. Every peer but the core is optional, because a
-package that ships four frameworks must not make a Vue app install React to
-use a button. All eight components generate all four and clear every gate.
+The pass emits `react.tsx`, `vue.ts`, `solid.ts`, a set of `.svelte` files and
+`angular.ts` from the same `ComponentPlan`, with export entries to match —
+`@acme/ui/button`, `@acme/ui/vue/button`, and so on. Every peer but the core
+is optional, because a package that ships five frameworks must not make a Vue
+app install React to use a button. All eight components generate all five and
+clear every gate.
 
 Each one is rendered and compared against React's before it is believed. An
 emitter is a separate promise from a probe: a probe says the *library* works,
 an emitter says *our template* produces a correct component through it.
 
 **Web Components stay probed and not emitted**, and that is a judgement rather
-than a gap. There is no wrapper component to generate: a custom element is
-registered by importing it, and the styling would attach to a class the
-consumer writes themselves. A different shape of output, not a fifth copy of
-this one.
+than a gap. There is no file to generate: a custom element is registered by
+importing it, and the styling attaches to a class the consumer writes.
 
 What each framework taught:
 
@@ -632,6 +630,7 @@ What each framework taught:
 | Vue | Forwarding through untyped `attrs` typechecks until a part has a required prop. React derives its props from the primitive; Vue's wrapper cannot, so `<TabsTab>` without a `value` is caught at runtime rather than compile time |
 | Solid | Reading a prop *is* the subscription, so spreading one produces a component that renders correctly and never updates again. Every forwarded value is a getter. Solid 2 also renamed `mergeProps`/`splitProps` to `merge`/`omit` and moved `JSX.Element` to `Element` |
 | Svelte | A component is a file, so a compound component is four of them plus an index. `.svelte` cannot be typechecked by `tsc`, so the package ships a module shim and the components are verified by rendering them |
+| Angular | Its adapter is directives, so ours is a component with an *attribute selector* attaching to the same host: `<button uiButton atButton>`. Two attributes rather than one, because `hostDirectives` would swallow every input the primitive declares. No `styleUrl` — Angular's JIT cannot fetch one, and the design system's CSS is global anyway |
 
 ### The bug a second non-React adapter found in the first
 
@@ -685,6 +684,24 @@ proves the two files *this product writes* agree — generated, rendered side by
 side, compared the same way. That is where the interesting mistakes are: a
 dropped nested part, a class overwritten instead of merged, a variant
 attribute on the wrong element. Every one of those typechecks.
+
+### The package.json that ate itself
+
+The generated `package.json` is merged rather than replaced, so a second
+component does not drop the first. The merge read every export key back as a
+component name — which was correct until the export map gained one entry per
+component *per framework*. Then `./vue/button` became a component called
+`vue/button`, which emitted `./vue/vue/button` on the next run.
+
+Eight components and a few regenerations later: **145,629 keys and 19MB**, in
+the one file nobody opens until they publish. It reads only bare entries now —
+49 keys, 3.5K — with a test that regenerates twice and asserts the map does
+not grow.
+
+Worth noticing that nothing else would have caught it. Every gate passed on
+every run: the components were correct, the CSS was correct, the adapters
+rendered. The *package* was quietly becoming unusable, and no check in the
+suite looked at it.
 
 ### Angular, and an estimate that was wrong
 
