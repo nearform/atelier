@@ -80,6 +80,15 @@ plan*, not copied into the studio. A word the panel offers is a word the
 planner reads, by construction — [ADR-0025](0025-a-contract-between-strangers-needs-a-name.md)
 applied before it could go wrong rather than after.
 
+**Good, after a correction.** A refinement is recorded in project memory, so
+the system learns from what you do here the way it learns from a pass
+([ADR-0019](0019-memory-is-a-file-of-decisions.md)). It did not at first: the
+memory path was threaded all the way to `runComponentPass`, which only
+*reads* memory to fill in `DESIGN.md`. The engine printed a memory path at
+startup, the parameter looked wired, and eight consecutive refinements taught
+the project nothing. Found by making those eight choices and then looking at
+the file.
+
 **Bad.** Applying a refinement takes several seconds and holds an HTTP request
 open for all of them. It should be a run with an id, like every other pass.
 

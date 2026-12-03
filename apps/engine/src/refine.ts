@@ -25,6 +25,7 @@ import {
   AXES, DIRECTIONS, LADDER_LENGTH, applyNudges, directionById, interpretNotes,
   REVISION_VOCABULARY, type Axis, type Direction, type Nudge, type Rungs,
 } from '@atelier/forge-kit'
+import { loadMemory, remember, saveMemory } from '@atelier/memory'
 import { runComponentPass, type ComponentRunResult } from '@atelier/pipeline'
 import { readComponent } from './system.js'
 
@@ -190,7 +191,13 @@ export function planRefinement(request: RefineRequest): RefinePlan | null {
 
 export type RefineApplyResult = {
   plan: RefinePlan
-  run?: { ok: boolean; written: string[]; findings: ComponentRunResult['findings'] }
+  run?: {
+    ok: boolean
+    written: string[]
+    findings: ComponentRunResult['findings']
+    /** Where the decision was recorded, when it was. */
+    remembered?: string
+  }
   /** Why the run did not happen, when it did not. */
   refused?: string
 }
@@ -260,8 +267,30 @@ export async function applyRefinement(
       : undefined,
   })
 
+  // A refinement is a decision, and the whole premise of project memory is
+  // that the system learns what you keep choosing (ADR-0019). Wiring the path
+  // through without recording anything would make the engine's startup line
+  // a lie: `runComponentPass` only *reads* memory, for DESIGN.md.
+  let remembered: string | undefined
+  if (run.ok && request.memoryPath) {
+    const loaded = loadMemory(request.memoryPath, packageName)
+    remembered = saveMemory(
+      request.memoryPath,
+      remember(loaded.memory, {
+        component: request.component,
+        chosen: plan.to.id,
+        rungs: plan.to.rungs,
+        // Nothing was offered and passed over: this is a direct instruction,
+        // not a choice between candidates. Recording an empty list says that.
+        rejected: [],
+        rounds: 1,
+        notes: request.notes?.trim() || undefined,
+      }),
+    )
+  }
+
   return {
     plan,
-    run: { ok: run.ok, written: run.written, findings: run.findings },
+    run: { ok: run.ok, written: run.written, findings: run.findings, remembered },
   }
 }

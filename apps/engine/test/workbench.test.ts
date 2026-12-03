@@ -326,3 +326,63 @@ describe('the charter has to be the one that built the package', () => {
     expect(result!.run).toBeDefined()
   })
 })
+
+describe('a refinement is a decision the project remembers', () => {
+  // The engine prints a memory path at startup and the premise of ADR-0019 is
+  // that the system learns what you keep choosing. Threading the path through
+  // without recording anything would make both of those untrue: the component
+  // pass only *reads* memory, to fill in DESIGN.md.
+  const memoryPath = join(root, 'memory.json')
+
+  test(
+    'a successful apply appends the decision, with the notes that caused it',
+    { timeout: 120_000 },
+    async () => {
+      const { applyRefinement } = await import('../src/refine.js')
+      const { compile, emitCss } = await import('@atelier/charter')
+      writeFileSync(join(systemDir, 'src', 'tokens.css'), emitCss(compile(pristine)))
+
+      const result = await applyRefinement({
+        systemDir,
+        component: 'button',
+        notes: 'rounder',
+        fromDirectionId: 'quiet',
+        charterPath,
+        charterCheck: { verdict: 'matches', matches: true },
+        memoryPath,
+      })
+
+      expect(result!.run?.ok).toBe(true)
+      expect(result!.run?.remembered).toBe(memoryPath)
+
+      const memory = JSON.parse(readFileSync(memoryPath, 'utf8')) as {
+        system: string
+        decisions: Array<{ component: string; rungs: Record<string, number>; notes?: string }>
+      }
+      expect(memory.system).toBe('@test/ui')
+      expect(memory.decisions).toHaveLength(1)
+      expect(memory.decisions[0]!.component).toBe('button')
+      expect(memory.decisions[0]!.rungs).toEqual({
+        radius: 1,
+        padding: 0,
+        weight: 0,
+        duration: 0,
+      })
+      expect(memory.decisions[0]!.notes).toBe('rounder')
+    },
+  )
+
+  test('a refusal records nothing', async () => {
+    const { applyRefinement } = await import('../src/refine.js')
+    const before = readFileSync(memoryPath, 'utf8')
+    await applyRefinement({
+      systemDir,
+      component: 'button',
+      notes: 'nothing it understands',
+      charterPath,
+      charterCheck: { verdict: 'matches', matches: true },
+      memoryPath,
+    })
+    expect(readFileSync(memoryPath, 'utf8')).toBe(before)
+  })
+})

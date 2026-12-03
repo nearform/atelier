@@ -884,6 +884,23 @@ name. This milestone found a charter that was never compared and a field that
 was never computed with. In every case the data was *displayed* correctly and
 had never been *used*. Showing a value proves almost nothing about it.
 
+### A parameter that looked wired and was not
+
+The first version of the workbench threaded `memoryPath` from the engine's
+startup, through the server options, into `applyRefinement`, into
+`runComponentPass` — which only *reads* memory, to fill in `DESIGN.md`'s
+decisions table. Nothing wrote.
+
+Every surface agreed it was working. The engine logged `memory <path>` on
+startup. The option existed at every layer and was passed at every layer.
+`DESIGN.md` rendered its Decisions heading. Eight refinements were applied
+through the studio and the project learned nothing from any of them, which was
+only visible by opening the file afterwards and finding it absent.
+
+A refinement is now recorded as a decision — the component, the rungs, and the
+notes that produced them — and `DESIGN.md`'s decisions table fills in. A
+*refused* refinement records nothing, which has its own test.
+
 ### What M7 does not have
 
 Applying a refinement holds an HTTP request open for several seconds; it
