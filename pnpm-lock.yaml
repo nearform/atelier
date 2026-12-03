@@ -210,6 +210,15 @@ importers:
         specifier: ^0.25.12
         version: 0.25.12
     devDependencies:
+      '@angular/compiler':
+        specifier: ^21.2.26
+        version: 21.2.26
+      '@angular/core':
+        specifier: ^21.2.26
+        version: 21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2)
+      '@angular/platform-browser':
+        specifier: ^21.2.26
+        version: 21.2.26(@angular/common@21.2.26(@angular/core@21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2))
       '@atelier/charter':
         specifier: workspace:*
         version: link:../charter
@@ -222,6 +231,9 @@ importers:
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
+      '@ui-sdk/angular':
+        specifier: 0.1.0-beta.23
+        version: 0.1.0-beta.23(@angular/core@21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2))(@ui-sdk/core@0.1.0-beta.23)
       '@ui-sdk/core':
         specifier: 0.1.0-beta.23
         version: 0.1.0-beta.23
@@ -249,12 +261,18 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
       solid-js:
         specifier: ^2.0.0
         version: 2.0.4
       svelte:
         specifier: ^5.33.0
         version: 5.59.2
+      tslib:
+        specifier: ^2.9.1
+        version: 2.9.1
       vitest:
         specifier: ^3.2.7
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1)
@@ -373,6 +391,41 @@ packages:
   '@ai-sdk/provider@4.0.38':
     resolution: {integrity: sha512-GElz70UUCuDFFyD6m6aQJFgRY0HEABQzB5otzgkrisYaF5mnss7o0upAmbBTSD6KWiM9h7lZm1ls2c7xzHR8CA==}
     engines: {node: '>=22'}
+
+  '@angular/common@21.2.26':
+    resolution: {integrity: sha512-2lnNdImIHaeTmYqW+lEKeU9vPauNLz8NgM2MoZs7kV9D+CfPMi90F5VwRg0q16J/UiKS8uiYIYmUeaoo2wu4Pg==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+    peerDependencies:
+      '@angular/core': 21.2.26
+      rxjs: ^6.5.3 || ^7.4.0
+
+  '@angular/compiler@21.2.26':
+    resolution: {integrity: sha512-awrZjb8ok4TE871RVCvVkPfO63vmW0whqslXQ1s5sSFzlYoYDGxQznVbp0PoDiYU+QpoxMK50Lec/J2l0+0fjw==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+
+  '@angular/core@21.2.26':
+    resolution: {integrity: sha512-EXALAnHRhhBj9WAYend5IIpFlpqPq+HM3OrHxBiWNQoqxOfFKnmRKGERLlX3FEDSzWQt+iZcZHpd2569Xo0pMA==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+    peerDependencies:
+      '@angular/compiler': 21.2.26
+      rxjs: ^6.5.3 || ^7.4.0
+      zone.js: ~0.15.0 || ~0.16.0
+    peerDependenciesMeta:
+      '@angular/compiler':
+        optional: true
+      zone.js:
+        optional: true
+
+  '@angular/platform-browser@21.2.26':
+    resolution: {integrity: sha512-0yJN5FZX88SqdAnsmZC5E0MGpkQyG4CXjdWN3wTX3vFMsnetvm9MqyZKalxNFneucXV0KLrb8oRma5San3Hmeg==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+    peerDependencies:
+      '@angular/animations': 21.2.26
+      '@angular/common': 21.2.26
+      '@angular/core': 21.2.26
+    peerDependenciesMeta:
+      '@angular/animations':
+        optional: true
 
   '@babel/helper-string-parser@7.29.15':
     resolution: {integrity: sha512-C2FuapQ2Kh1OnVHAoLi5rD3GBJ8COb9Q609T6HEpLqaBAo560PDP5OxBE5dCI/h951MBO/+bCUYU5SZ+8ZlV+w==}
@@ -1309,6 +1362,12 @@ packages:
   '@types/ws@8.18.2':
     resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
+  '@ui-sdk/angular@0.1.0-beta.23':
+    resolution: {integrity: sha512-CrJzqN/IR2IZ4rUlbY98g3Q32IuBktD9YoK/qZ+Xbd1DLawkfAcYQnPspsgHGh64ozX1F0GUhZ+YLwtt1z/c3g==}
+    peerDependencies:
+      '@angular/core': ^21.0.0 || ^22.0.0
+      '@ui-sdk/core': ^0.1.0-beta.23
+
   '@ui-sdk/core@0.1.0-beta.23':
     resolution: {integrity: sha512-lf+hlu/5gijnjXsPL/VtTPTSzzoL18lSt4WJ9jfUg7xdU3QN4WH/AjXs/z6Vdp6+Ctg2gqpliAqidlJkYg8omg==}
 
@@ -1964,6 +2023,9 @@ packages:
     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
     hasBin: true
 
+  rxjs@7.8.2:
+    resolution: {integrity: sha512-dhKf903U/PQZY6boNNtAGdWbG85WAbjT/1xYoZIC7FAY0yWapOBQVsVrDl58W86//e1VpMNBtRV4MaXfdMySFA==}
+
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
 
@@ -2278,6 +2340,29 @@ snapshots:
   '@ai-sdk/provider@4.0.38':
     dependencies:
       json-schema: 0.4.0
+
+  '@angular/common@21.2.26(@angular/core@21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2))(rxjs@7.8.2)':
+    dependencies:
+      '@angular/core': 21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2)
+      rxjs: 7.8.2
+      tslib: 2.9.1
+
+  '@angular/compiler@21.2.26':
+    dependencies:
+      tslib: 2.9.1
+
+  '@angular/core@21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2)':
+    dependencies:
+      rxjs: 7.8.2
+      tslib: 2.9.1
+    optionalDependencies:
+      '@angular/compiler': 21.2.26
+
+  '@angular/platform-browser@21.2.26(@angular/common@21.2.26(@angular/core@21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2))':
+    dependencies:
+      '@angular/common': 21.2.26(@angular/core@21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@angular/core': 21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2)
+      tslib: 2.9.1
 
   '@babel/helper-string-parser@7.29.15': {}
 
@@ -2899,6 +2984,11 @@ snapshots:
   '@types/ws@8.18.2':
     dependencies:
       '@types/node': 22.20.7
+
+  '@ui-sdk/angular@0.1.0-beta.23(@angular/core@21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2))(@ui-sdk/core@0.1.0-beta.23)':
+    dependencies:
+      '@angular/core': 21.2.26(@angular/compiler@21.2.26)(rxjs@7.8.2)
+      '@ui-sdk/core': 0.1.0-beta.23
 
   '@ui-sdk/core@0.1.0-beta.23': {}
 
@@ -3769,6 +3859,10 @@ snapshots:
       '@rollup/rollup-win32-x64-gnu': 4.69.2
       '@rollup/rollup-win32-x64-msvc': 4.69.2
       fsevents: 2.3.3
+
+  rxjs@7.8.2:
+    dependencies:
+      tslib: 2.9.1
 
   scheduler@0.28.0: {}
 

@@ -563,12 +563,12 @@ Per-context memory is the obvious next thing.
 
 ## M5 — Export beyond React ✅ *complete, 2026-12-03*
 
-- [x] Capability probes for Vue, Svelte, Solid and Web Components — rendering
-      a fixture and asserting accessibility and keyboard parity with React.
-- [x] Emitters for every adapter that passed and has a component to emit:
-      **React, Vue, Solid, Svelte**.
+- [x] Capability probes for **all five** non-React adapters — Vue, Svelte,
+      Solid, Web Components and Angular — rendering a fixture and asserting
+      accessibility and keyboard parity with React.
+- [x] Emitters for React, Vue, Solid and Svelte.
 - [x] Per-framework export entries in the generated `package.json`.
-- [ ] Angular. Not probed; the cost is named below.
+- [ ] An Angular emitter. It passed its probe, so it is now a candidate.
 
 ```
             button        switch        tabs
@@ -577,9 +577,10 @@ vue         ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
 svelte      ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
 solid       ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
 web         ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
+angular     ✓ 0 diff      ✓ 0 diff      ✓ 0 diff
 ```
 
-Zero differences and zero contract findings across all five. **The ADR-0002
+Zero differences and zero contract findings across all six. **The ADR-0002
 bet holds**, and it is now a checked claim with a negative control rather than
 an assumption.
 
@@ -685,12 +686,37 @@ side, compared the same way. That is where the interesting mistakes are: a
 dropped nested part, a class overwritten instead of merged, a variant
 attribute on the wrong element. Every one of those typechecks.
 
-### Angular
+### Angular, and an estimate that was wrong
 
-Not probed. Its peers are `@angular/core` 21+ with a compiler, zone.js and
-rxjs, and rendering a component headlessly needs a toolchain heavier than the
-other four put together. Worth paying when somebody wants Angular output, and
-not before — but the honest claim is four adapters plus React, not five.
+This milestone twice recorded that Angular was too expensive to probe: *"a
+toolchain an order of magnitude heavier than the others put together"*. That
+was an estimate, asserted without being tested, and it was wrong. Angular was
+probed the next day and **passed on the first attempt** — including the tabs
+contract, so roving focus, arrow traversal and disabled-tab handling are
+identical to React's.
+
+Two things the estimate missed:
+
+**The adapter ships directives, not templated components.** `[uiButton]` goes
+on a `<button>` the consumer writes. There is no component template inside the
+library to compile, so the expensive part of an Angular build never arises.
+
+**zone.js was never needed.** Angular 21 runs zoneless;
+`provideZonelessChangeDetection()` is one line in the fixture.
+
+What it does cost is bundle size: about 2MB against Vue's 400kB, nearly all of
+it `@angular/compiler`. The package is published in Angular's partial format
+(`ɵɵngDeclareDirective`), which links either ahead of time through Angular's
+babel linker or at runtime through the JIT compiler. The probe harness takes
+the runtime path because it is one import rather than a babel pipeline; a
+consumer would link ahead of time with Angular's own build and pay none of it.
+
+**No Angular emitter yet**, and that is a real decision rather than a leftover.
+The other four adapters are components that wrap a primitive, so one template
+shape produces all of them. Angular's are directives that attach to an element
+the consumer writes, so the styling layer would be a *directive* too — a
+different shape of output, closer to the Web Components case than to the other
+four. Worth doing, and worth doing deliberately.
 
 ## Open questions
 

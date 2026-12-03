@@ -17,7 +17,7 @@
  */
 import type { BuildOptions } from 'esbuild'
 
-export type AdapterId = 'react' | 'vue' | 'svelte' | 'solid' | 'web'
+export type AdapterId = 'react' | 'vue' | 'svelte' | 'solid' | 'web' | 'angular'
 export type FixtureId = 'button' | 'switch' | 'tabs'
 
 export type Adapter = {
@@ -29,8 +29,8 @@ export type Adapter = {
   source(fixture: FixtureId): string
   /** How this framework has to be built. */
   build: Partial<BuildOptions>
-  /** The loader for the harness itself. Only React's fixtures use JSX. */
-  stdinLoader?: 'js' | 'jsx'
+  /** The loader for the harness itself. React uses JSX, Angular TypeScript. */
+  stdinLoader?: 'js' | 'jsx' | 'ts'
   /**
    * Entry goes through a file rather than stdin.
    *
@@ -241,6 +241,69 @@ const web = (fixture: FixtureId): string =>
     `,
   })[fixture]
 
+
+// --- Angular --------------------------------------------------------------
+
+/**
+ * Angular, which needed none of the toolchain it was assumed to need.
+ *
+ * The adapter ships **directives**, not templated components — `[uiButton]`
+ * goes on a `<button>` you write yourself — so there is no component template
+ * in the library to compile, and the heavy part of an Angular build never
+ * arises. What does arise is the fixture's own template, and `@angular/
+ * compiler` handles that at runtime: the package is published in Angular's
+ * partial format (`ɵɵngDeclareDirective`), which links either ahead of time
+ * through Angular's babel linker or at runtime through the JIT compiler.
+ *
+ * The runtime path costs about 2MB of bundle against Vue's 400kB, all of it
+ * the compiler. That is a real cost for a *probe harness* and no cost at all
+ * for a consumer, who would link ahead of time with Angular's own build.
+ */
+const angular = (fixture: FixtureId): string => {
+  const templates: Record<FixtureId, string> = {
+    button: '<button uiButton>Press me</button>',
+    switch:
+      '<button uiSwitch aria-label="Notifications"><span uiSwitchThumb></span></button>',
+    tabs:
+      '<div uiTabs value="a">' +
+      '<div uiTabsList>' +
+      '<button uiTabsTab value="a">Overview</button>' +
+      '<button uiTabsTab value="b">Activity</button>' +
+      '</div>' +
+      '<div uiTabsPanel value="a">A panel</div>' +
+      '<div uiTabsPanel value="b">B panel</div>' +
+      '</div>',
+  }
+  const imports: Record<FixtureId, string> = {
+    button: "import { Button } from '@ui-sdk/angular/button'",
+    switch: "import { Switch, SwitchThumb } from '@ui-sdk/angular/switch'",
+    tabs: "import { Tabs, TabsList, TabsTab, TabsPanel } from '@ui-sdk/angular/tabs'",
+  }
+  const directives: Record<FixtureId, string> = {
+    button: 'Button',
+    switch: 'Switch, SwitchThumb',
+    tabs: 'Tabs, TabsList, TabsTab, TabsPanel',
+  }
+
+  return `
+    import '@angular/compiler'
+    import { Component, provideZonelessChangeDetection } from '@angular/core'
+    import { bootstrapApplication } from '@angular/platform-browser'
+    ${imports[fixture]}
+
+    @Component({
+      selector: 'app-root',
+      standalone: true,
+      imports: [${directives[fixture]}],
+      template: ${JSON.stringify(templates[fixture])},
+    })
+    class App {}
+
+    document.getElementById('mount').innerHTML = '<app-root></app-root>'
+    bootstrapApplication(App, { providers: [provideZonelessChangeDetection()] })
+  `
+}
+
 export const ADAPTERS: Adapter[] = [
   {
     id: 'react',
@@ -284,6 +347,26 @@ export const ADAPTERS: Adapter[] = [
     packageName: '@ui-sdk/web',
     source: web,
     build: {},
+  },
+  {
+    id: 'angular',
+    label: 'Angular',
+    packageName: '@ui-sdk/angular',
+    source: angular,
+    stdinLoader: 'ts',
+    build: {
+      conditions: ['browser', 'import'],
+      // Angular's decorators are the legacy TypeScript kind, and the JIT
+      // compiler reflects on what they emit.
+      tsconfigRaw: {
+        compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false },
+      },
+      define: {
+        'process.env.NODE_ENV': '"production"',
+        ngDevMode: 'false',
+        ngJitMode: 'true',
+      },
+    },
   },
 ]
 

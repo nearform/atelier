@@ -164,16 +164,15 @@ All six adapters exist on npm, published together at `0.1.0-beta.23`:
 `@ui-sdk/react`, `@ui-sdk/vue`, `@ui-sdk/svelte`, `@ui-sdk/solid`,
 `@ui-sdk/angular`, `@ui-sdk/web`.
 
-**Verified by running them: React, Vue, Svelte, Solid and Web Components.**
-M5's probes render `button`, `switch` and `tabs` through each adapter and
+**Verified by running them: all six.** M5's probes render `button`, `switch`
+and `tabs` through React, Vue, Svelte, Solid, Web Components and Angular, and
 compare them with React on the accessibility tree and on the pattern's own
 behavioural contract. Zero differences, zero findings
 ([ADR-0022](adr/0022-parity-is-the-accessibility-tree.md)).
 
-**Angular has not been run.** Its peers are `@angular/core` 21+ with a
-compiler, zone.js and rxjs, and rendering one headlessly needs a toolchain
-heavier than the other four together. Existence is still not evidence, so it
-ships when its probe passes and not before.
+Angular was the one this document expected to fail, and the expectation was
+wrong: its adapter ships directives rather than templated components, so there
+is no template in the library to compile, and Angular 21 runs zoneless.
 
 **Emitted today: React, Vue, Solid and Svelte.** Web Components are proven
 and not generated, because there is no wrapper component to generate — a

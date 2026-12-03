@@ -16,8 +16,14 @@
     "esbuild": "^0.25.12"
   },
   "devDependencies": {
+    "@angular/compiler": "^21.2.26",
+    "@angular/core": "^21.2.26",
+    "@angular/platform-browser": "^21.2.26",
+    "@atelier/charter": "workspace:*",
+    "@atelier/pipeline": "workspace:*",
     "@solidjs/web": "^2.0.4",
     "@types/react": "^19.3.3",
+    "@ui-sdk/angular": "0.1.0-beta.23",
     "@ui-sdk/core": "0.1.0-beta.23",
     "@ui-sdk/react": "0.1.0-beta.23",
     "@ui-sdk/solid": "0.1.0-beta.23",
@@ -27,11 +33,11 @@
     "playwright": "^1.65.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "rxjs": "^7.8.2",
     "solid-js": "^2.0.0",
     "svelte": "^5.33.0",
+    "tslib": "^2.9.1",
     "vitest": "^3.2.7",
-    "vue": "^3.5.0",
-    "@atelier/charter": "workspace:*",
-    "@atelier/pipeline": "workspace:*"
+    "vue": "^3.5.0"
   }
 }

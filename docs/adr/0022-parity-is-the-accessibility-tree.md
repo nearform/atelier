@@ -102,3 +102,21 @@ with a compiler, zone.js and rxjs, and rendering a component headlessly needs
 a toolchain an order of magnitude heavier than the others put together. That
 is a cost worth paying when somebody wants Angular output, and not before —
 but it means the claim here is four adapters plus React, not five plus React.
+
+> **Correction, 2026-12-03.** The paragraph above was an estimate, asserted
+> twice without being tested, and it was wrong. Angular was probed the next
+> day and passed on the first attempt: six adapters, three fixtures, zero
+> differences and zero contract findings.
+>
+> The estimate missed two things. The adapter ships **directives**, not
+> templated components, so there is no component template in the library to
+> compile and the heavy part of an Angular build never arises. And zone.js
+> was never needed — Angular 21 runs zoneless. What it does cost is bundle
+> size: about 2MB against Vue's 400kB, nearly all of it the JIT compiler the
+> *probe harness* loads to link Angular's partial-compilation format at
+> runtime. A consumer would link ahead of time with Angular's own build and
+> pay none of it.
+>
+> The decision this record makes is unchanged. Only the cost estimate in this
+> paragraph was wrong, and it is left in place rather than rewritten, because
+> a record that quietly corrects itself teaches nothing.
