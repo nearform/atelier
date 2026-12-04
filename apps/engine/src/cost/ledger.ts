@@ -19,6 +19,7 @@
  * could not price, which `totals()` does.
  */
 import { createClient, type Client } from '@libsql/client'
+import { databaseUrl } from '../paths.js'
 import { EFFECTIVE_FROM, PRICING, ratesFor } from './pricing.js'
 import { costOf, type CallUsage } from './usage.js'
 
@@ -134,7 +135,7 @@ const num = (value: unknown): number => (typeof value === 'number' ? value : Num
  * beside the runs it belongs to and a single file is the whole record.
  */
 export async function openLedger(
-  url: string = process.env.ATELIER_DB_URL ?? 'file:./.atelier/atelier.db',
+  url: string = databaseUrl(),
 ): Promise<Ledger> {
   const client: Client = createClient({ url })
   for (const statement of SCHEMA) await client.execute(statement)

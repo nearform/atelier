@@ -15,10 +15,11 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
+import { databaseUrl } from '../paths.js'
 import { componentPass } from './workflows/component-pass.js'
 import { systemPass } from './workflows/system-pass.js'
 
-export function createEngine(url: string = process.env.ATELIER_DB_URL ?? 'file:./.atelier/atelier.db') {
+export function createEngine(url: string = databaseUrl()) {
   // LibSQL will not create the directory for you, and the failure it reports
   // is a bare "unable to open database file".
   if (url.startsWith('file:')) {

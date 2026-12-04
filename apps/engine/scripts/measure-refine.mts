@@ -24,12 +24,13 @@
 import '../src/env.js'
 import { cpSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { workspaceRoot } from '../src/paths.js'
 import { applyRefinement } from '../src/refine.js'
 import { checkCharterMatches, findCharter, readCharterFile } from '../src/charter-file.js'
 import { readComponent } from '../src/system.js'
 import { sharedLedger } from '../src/cost/recorder.js'
 
-const root = resolve(process.cwd(), '../..')
+const root = workspaceRoot()
 const component = process.argv[2] ?? 'button'
 const steps = Number(process.argv[3] ?? 3)
 const notes = process.argv[4] ?? 'rounder'

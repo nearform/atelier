@@ -15,15 +15,20 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { servePreview } from '@atelier/preview'
 import { createEngine } from './mastra/index.js'
+import { workspaceRoot } from './paths.js'
 import { startEngineServer } from './server.js'
 
 // Paths in a pass — the charter, the output package — are the user's, and
 // they are relative to their workspace, not to wherever this process happens
 // to have been launched from. Anchoring once here beats threading a root
 // through every path in the pipeline.
-if (process.env.ATELIER_WORKSPACE_ROOT) {
-  process.chdir(resolve(process.env.ATELIER_WORKSPACE_ROOT))
-}
+//
+// Always, not only when ATELIER_WORKSPACE_ROOT is set. Leaving it to the
+// working directory meant `pnpm --filter @atelier/engine dev` served
+// `apps/engine/out/system`, which nothing has ever written — so the engine
+// answered happily about an empty or stale library while the real one sat
+// one directory up. `paths.ts` has the whole story.
+process.chdir(workspaceRoot())
 
 const studioOrigin = process.env.ATELIER_STUDIO_ORIGIN ?? 'http://localhost:3000'
 const apiPort = Number(process.env.ATELIER_ENGINE_PORT ?? 4111)

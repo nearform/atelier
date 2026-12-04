@@ -31,11 +31,12 @@
 import '../src/env.js'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { workspaceRoot } from '../src/paths.js'
 import { runComponentPass } from '@atelier/pipeline'
 import { judgeFromEnv } from '../src/judge.js'
 import { sharedLedger } from '../src/cost/recorder.js'
 
-const root = resolve(process.cwd(), '../..')
+const root = workspaceRoot()
 const arg = (name: string, fallback: string) => {
   const index = process.argv.indexOf(`--${name}`)
   return index >= 0 ? process.argv[index + 1]! : fallback
