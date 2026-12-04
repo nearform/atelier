@@ -11,7 +11,7 @@
     "mastra-studio": "mastra dev",
     "measure": "tsx scripts/measure-memory.mts",
     "judge": "tsx scripts/measure-judge.mts",
-    "rebuild": "tsx scripts/rebuild-library.mts",
+    "rebuild-library": "tsx scripts/rebuild-library.mts",
     "cost": "tsx scripts/cost.mts",
     "refine-score": "tsx scripts/measure-refine.mts"
   },

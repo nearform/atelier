@@ -38,7 +38,7 @@ const source = resolve(root, 'out/system-rebuilt')
 const systemDir = resolve(root, 'out/system-judged')
 
 if (!existsSync(source)) {
-  console.error(`No library at ${source}. Run \`pnpm --filter @atelier/engine rebuild\` first.`)
+  console.error(`No library at ${source}. Run \`pnpm --filter @atelier/engine rebuild-library\` first.`)
   process.exit(1)
 }
 

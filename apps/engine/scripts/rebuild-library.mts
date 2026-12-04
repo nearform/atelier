@@ -6,7 +6,11 @@
  * workbench, correctly, refuses to regenerate a component against a charter
  * that did not build the others.
  *
- *     pnpm --filter @atelier/engine rebuild -- --out out/system
+ *     pnpm --filter @atelier/engine rebuild-library -- --out out/system
+ *
+ * Named `rebuild-library` and not `rebuild`: `pnpm rebuild` is a built-in
+ * that rebuilds native dependencies, so `pnpm --filter @atelier/engine
+ * rebuild` quietly does that instead of this and reports success at it.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
