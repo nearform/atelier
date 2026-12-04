@@ -956,22 +956,149 @@ nothing in the studio will ever offer them.
    rather than claimed. Whether a *model* can reliably produce three coherent
    looks is still open — but the check that would catch it failing now exists
    either way. [ADR-0018](adr/0018-looks-are-seeded-archetypes.md)
-3. **Is the LLM judge stable enough to drive a loop?** Still open — but it is
-   now a *measurement waiting on a key* rather than a question with no way to
-   ask it. `pnpm --filter @atelier/engine judge` generates and renders one
-   component, judges it N times on the same deterministically-chosen
-   screenshots, and reports the spread per axis. The sampler is fixed, so any
-   spread is the judge's. A sampled multi-judge consensus remains the fallback
-   if the spread is wide near the quality floor.
+3. ~~Is the LLM judge stable enough to drive a loop?~~ **Measured 2026-12-03:
+   yes, on this evidence.** `pnpm --filter @atelier/engine judge 5` generated
+   and rendered a Button, then put the same 30 captured states to
+   `claude-opus-5-5` five times:
+
+   | axis | min | max | mean | spread |
+   |---|---|---|---|---|
+   | hierarchy | 7 | 7 | 7 | **0** |
+   | clarity | 6 | 6 | 6 | **0** |
+   | craft | 6 | 6 | 6 | **0** |
+   | score | 62 | 63 | 62.4 | 1 |
+
+   Zero spread on all three axes that the accept/refine decision reads; the
+   composite moved by a single point. ADR-0008's condition is met and the
+   sampled multi-judge consensus stays held back rather than built.
+
+   **One measurement, one component, one direction.** It says the judge does
+   not wobble when asked the same question twice. It does not say the judge is
+   *right*, and it does not cover a variant sitting exactly on the floor — the
+   case where a one-point move still flips the decision. Re-run it on a
+   borderline component before trusting the loop near the boundary.
    [ADR-0021](adr/0021-the-judge-is-wired.md)
-4. **How much does a pass cost?** A dozen model calls, several on the most
-   capable class. If a component costs more than an hour of the user's time is
-   worth, the model assignment table is wrong.
+
+   **Extended 2026-12-03, now that refinements are judged.** Stability says
+   the judge gives the same answer to the same question. The question it had
+   never been asked is whether it gives a *different* answer to a different
+   component. `pnpm --filter @atelier/engine refine-score` walks a Button up
+   the radius ladder, judging each rendering:
+
+   | step | rungs | score | movement |
+   |---|---|---|---|
+   | 1 | radius 1 | 56 — h6 c5 c6 | *no earlier record* |
+   | 2 | radius 2 | 56 — h6 c5 c6 | 56 → 56 (0) held |
+   | 3 | radius 3 | 60 — h7 c5 c6 | 56 → 60 (**+4**) |
+
+   One rung of radius moved nothing; the second moved the composite four
+   points, on **hierarchy** — which is not the axis a corner radius belongs
+   to. So the judge is stable *and* near the bottom of its resolution for a
+   single-axis nudge. A loop driven on this signal would spend $0.03 a step
+   to learn nothing most steps, which is an argument against automating the
+   refine loop on tier 2 rather than for it.
+   [ADR-0030](adr/0030-a-score-travels-with-the-component.md)
+4. ~~How much does a pass cost?~~ **Measurable since 2026-12-03, and partly
+   measured.** Every model call is written to `model_call` with the four rates
+   used to price it; `pnpm --filter @atelier/engine cost` and the studio's
+   Cost page read it back. [ADR-0029](adr/0029-a-rate-is-recorded-with-the-call.md)
+
+   On three judge calls against a Button with 30 captured states: **~$0.036
+   per judge call**, ~2.1k input and ~1.2–1.5k output tokens, with **output
+   about 76% of the cost**. A component pass judges each surviving direction,
+   so a three-direction pass is roughly $0.11 — well under an hour of anyone's
+   time, which answers the question as it was posed.
+
+   Two things the first reading turned up that the question did not anticipate.
+   The rubric was **not cached** although it is byte-identical on every call;
+   marking it cacheable took four lines and now takes 66% off the input half of
+   a call. And the expensive half is *output*, thinking included — 76% before
+   caching, 81% after — so the sampler's premise, that cost is governed by how
+   many screenshots are sent, is the wrong end of it.
+
+   ~~Caching is the single biggest lever.~~ **Corrected 2026-12-03 once it was
+   measured:** caching is worth about **14% of a steady-state call**, and a
+   perfect cache would reach about 19%. The remaining four fifths is output, so
+   the lever that matters is effort. The claim was written before anything
+   measured it and shipped in two readers; the shares are now computed from the
+   rows rather than asserted in prose.
+
+   Still unmeasured: a full `componentPass` end to end, and a `systemPass`.
+   Both are now one query away from an answer.
 5. **Where does the workspace live?** Local filesystem is assumed. A hosted
    version needs a different answer and it changes the security model.
 6. **Is UI SDK's beta status survivable?** It is used for exactly the things
    that are hardest to replace. The contract test suite is the early warning;
    the fallback — our own primitive layer — is expensive and worth avoiding.
+7. ~~Is the judge shown enough of the component to judge it?~~ **No, and
+   fixed 2026-12-04.** Opened the day before by the refinement measurement,
+   which did not set out to ask it: the judge gave the same reason three times
+   out of three, in different words — only the default state was rendered, so
+   hover, focus, pressed and disabled *"cannot be judged as designed"*.
+
+   Two mistakes of ours, compounding. `selectStories` treated a coverage
+   problem as a ranking problem: four variants in two schemes is exactly eight
+   resting shots, so an eight-picture budget was full before the first hover,
+   and a Switch lost `on` entirely. And `renderPrompt` never said how much had
+   been left out, so a judge handed eight pictures had no way to tell a
+   four-state component from a forty-state one.
+
+   The sampler now covers the matrix — every variant at rest in both schemes,
+   every other state in both schemes, neither goal allowed to starve the other
+   — the budget is sixteen, and the prompt says what the judge is not being
+   shown. Re-measured on the identical renderings:
+
+   | rungs | old sampler | new sampler |
+   |---|---|---|
+   | radius 1 | 56 — h6 c5 c6 | **63** — h7 c6 c6 |
+   | radius 2 | 56 — h6 c5 c6 | **62** — h7 c6 c6 |
+   | radius 3 | 60 — h7 c5 c6 | **62** — h7 c6 c6 |
+
+   **Cost: $0.0009 a call** — 673 to 907 uncached input tokens, about 29
+   tokens a screenshot, on a $0.034 call. The complaint disappeared and
+   specific findings replaced it. The spread across three renderings fell from
+   4 points to 1, which means the +4 recorded under question 3 was the
+   sampler's artifact: the argument against driving a refine loop on tier 2
+   gets *stronger*.
+   [ADR-0031](adr/0031-the-sampler-covers-the-matrix.md)
+8. ~~Nothing styles `:active`.~~ **Fixed 2026-12-04, the day it was found.**
+   The judge found it in its first look at a pressed button: *"hover and
+   active are visually identical in both schemes, so press feedback is not
+   visible."* True — zero `:active` rules in the emitted CSS and none in the
+   templates. The catalogue declared the state, the renderer captured it,
+   nothing styled it, and no check asked.
+
+   Fixed in all three layers: the charter compiles
+   `--at-{accent}-solid-active` (ramp step 11, contrast-measured like its two
+   neighbours), the Button recipe styles `:active` per variant after the
+   `:hover` rule, and a new `pressed` check at severity 1 fails a component
+   that renders a press identically to the state it is pressed from. Re-scored
+   on the same renderings, the mean moved 62.3 → 64.7 and the complaint
+   disappeared. [ADR-0032](adr/0032-a-press-has-to-show-something.md)
+
+   The lasting point is not the fix. There was a check that focus-visible
+   differs from hover and nobody wrote its twin; the gate is a list of
+   questions somebody thought to ask, and tier 2 is the thing that asks the
+   ones nobody thought of. That is the first time the judge has paid for
+   itself in a way tier 1 could not have.
+9. **Should pressed darken in both schemes?** Opened 2026-12-04 by the fix
+   above, criticised in the same three calls that measured it: *"the
+   dark-scheme danger active state moves in the opposite direction from
+   light"*, and it *"lightens to a washed salmon that reads less pressed than
+   hover."*
+
+   Checkable, and true. Light runs `#d33a3c` → `#c3292e` → `#ad2227`, darker
+   at each step, so a press reads as pushing in. Dark runs `#e24947` →
+   `#f25855` → `#fd6f69`, lighter at each step with chroma falling from 0.19
+   to 0.175, so a press reads as *more hovered*.
+
+   The direction is inherited rather than chosen: `--at-surface-active` has
+   pointed one step further along from hover since the first compiler. Making
+   pressed darker in both schemes means a semantic token whose ramp
+   *direction* depends on the scheme, which breaks the property the token
+   architecture rests on — the ramp values change between schemes, the
+   semantic names pointing at them do not. A real decision with a real cost,
+   resting so far on one model's phrasing.
 
 ## Explicitly not planned
 

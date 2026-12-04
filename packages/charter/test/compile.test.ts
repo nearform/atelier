@@ -27,6 +27,36 @@ describe('the compiler verifies rather than assumes', () => {
     expect(compiled.problems).toEqual([])
   })
 
+  test('a pressed fill exists, one step past hover, and is measured', () => {
+    // Added because the Button had no pressed colour to reach for and so had
+    // no pressed style at all. A token nothing can name is a style nobody
+    // writes (ADR-0032).
+    expect(css).toContain('--at-brand-solid-active: var(--at-brand-11)')
+    expect(css).toContain('--at-critical-solid-active: var(--at-critical-11)')
+
+    // Measured, not assumed: text sits on this fill the moment it is pressed.
+    const pairs = compiled.contrast.filter((c) => c.pair.includes('solid-active'))
+    expect(pairs.length).toBeGreaterThanOrEqual(6)
+    expect(pairs.every((c) => c.passes)).toBe(true)
+  })
+
+  test('pressed is as far from hover as hover is from rest', () => {
+    // The whole point of taking the next ramp step rather than inventing a
+    // colour: press feedback is visible by construction. Lightness moves by a
+    // comparable amount at each step, in whichever direction the scheme runs.
+    const lightness = (token: string): number => {
+      const line = css.split('\n').find((l) => l.trim().startsWith(`${token}:`))
+      return Number(/oklch\(([\d.]+)%/.exec(line ?? '')?.[1])
+    }
+    const rest = lightness('--at-brand-9')
+    const hover = lightness('--at-brand-10')
+    const pressed = lightness('--at-brand-11')
+
+    // Same direction at both steps, and neither step is a rounding error.
+    expect(Math.sign(hover - rest)).toBe(Math.sign(pressed - hover))
+    expect(Math.abs(pressed - hover)).toBeGreaterThan(2)
+  })
+
   test('raising the contrast constraint is felt, not ignored', () => {
     const strict = compile(
       parseCharter({

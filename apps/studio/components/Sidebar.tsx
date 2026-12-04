@@ -37,6 +37,9 @@ export function Sidebar({
         <Link href="/refine" data-active={path === '/refine'}>
           Refine system
         </Link>
+        <Link href="/cost" data-active={path === '/cost'}>
+          Cost
+        </Link>
         <Link href="/new" data-active={path === '/new'}>
           New
         </Link>

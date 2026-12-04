@@ -178,11 +178,69 @@ describe('what the judge is shown', () => {
     expect(calls[0]!.images).toHaveLength(6)
   })
 
-  test('resting states first, where hierarchy and clarity actually live', () => {
+  test('every variant at rest, in both schemes — hierarchy is a comparison', () => {
+    const chosen = selectStories(many, 16)
+    for (const variant of ['primary', 'secondary', 'ghost', 'danger']) {
+      for (const scheme of ['light', 'dark']) {
+        expect(
+          chosen.some(
+            (s) => s.variant === variant && s.scheme === scheme && s.state === 'default',
+          ),
+          `${variant} at rest in ${scheme} was not shown`,
+        ).toBe(true)
+      }
+    }
+  })
+
+  test('every other state too, in both schemes', () => {
+    // This is the regression. The first version ranked the stories by how
+    // interesting the state was and took the first eight; a Button's eight
+    // resting shots filled the budget exactly, so hover, focus, active and
+    // disabled were never sent — and three judgements out of three docked the
+    // component for states that had been rendered and checked.
+    const chosen = selectStories(many, 16)
+    for (const state of ['hover', 'focus-visible', 'active', 'disabled']) {
+      for (const scheme of ['light', 'dark']) {
+        expect(
+          chosen.some((s) => s.state === state && s.scheme === scheme),
+          `${state} in ${scheme} was not shown`,
+        ).toBe(true)
+      }
+    }
+  })
+
+  test('the state a switch is actually in is not the one that gets dropped', () => {
+    // A Switch is one variant and six states. Under the old ranking `on` fell
+    // outside every named tier and was cut, so the judge was shown a switch
+    // that is never on and asked whether it reads clearly.
+    const switchStories = ['off', 'on', 'hover', 'focus-visible', 'disabled', 'on-disabled']
+      .flatMap((state) =>
+        (['light', 'dark'] as const).map((scheme) => story('default', state, scheme)),
+      )
+    const chosen = selectStories(switchStories, 16)
+    expect(chosen).toHaveLength(12)
+    expect(chosen.some((s) => s.state === 'on')).toBe(true)
+  })
+
+  test('neither goal can starve the other when the budget is tight', () => {
+    // Eight is exactly the number of resting shots a Button has, which is how
+    // the old sampler came to spend all of them there.
     const chosen = selectStories(many, 8)
-    expect(chosen.every((s) => s.state === 'default')).toBe(true)
+    expect(chosen).toHaveLength(8)
+    expect(chosen.filter((s) => s.state === 'default').length).toBeGreaterThanOrEqual(4)
+    expect(chosen.filter((s) => s.state !== 'default').length).toBeGreaterThanOrEqual(4)
     // Both schemes, because a verdict on one is half a verdict.
     expect(new Set(chosen.map((s) => s.scheme))).toEqual(new Set(['light', 'dark']))
+  })
+
+  test('the component at rest is the first thing seen', () => {
+    expect(selectStories(many, 16)[0]!.state).toBe('default')
+  })
+
+  test('a budget larger than the matrix shows the matrix, with no repeats', () => {
+    const chosen = selectStories(many, 100)
+    expect(chosen).toHaveLength(many.length)
+    expect(new Set(chosen.map((s) => `${s.id}--${s.scheme}`)).size).toBe(many.length)
   })
 
   test('the same component twice is shown the same pictures', () => {
@@ -194,12 +252,37 @@ describe('what the judge is shown', () => {
     )
   })
 
-  test('is told how many states it is not being shown', async () => {
+  test('is told how many states could not be captured at all', async () => {
     const { model, calls } = scripted(GOOD)
     await createModelJudge({ model }).judge(
       input([story('primary', 'default', 'light'), story('primary', 'hover', 'dark', false)]),
     )
     expect(calls[0]!.prompt).toMatch(/could not be captured/)
+  })
+
+  test('is told how much of the matrix it is looking at', async () => {
+    // Without this the judge has no way to tell a component with four states
+    // from a component with forty of which it was handed four, so it assumes
+    // the former and marks down what it cannot see. Measured: it did, three
+    // times out of three.
+    const { model, calls } = scripted(GOOD)
+    await createModelJudge({ model, maxImages: 4 }).judge(input(many))
+
+    const prompt = calls[0]!.prompt
+    expect(prompt).toContain(`rendered in ${many.length} state(s)`)
+    expect(prompt).toContain('You are shown 4 of them')
+    expect(prompt).toMatch(/other 36 were rendered and checked/)
+    expect(prompt).toMatch(/not mark the component down for states you were not shown/i)
+  })
+
+  test('and is not told that when it is looking at all of them', async () => {
+    const { model, calls } = scripted(GOOD)
+    const all = ['default', 'hover'].flatMap((state) =>
+      (['light', 'dark'] as const).map((scheme) => story('primary', state, scheme)),
+    )
+    await createModelJudge({ model }).judge(input(all))
+    expect(calls[0]!.prompt).toContain('You are shown 4 of them')
+    expect(calls[0]!.prompt).not.toMatch(/were rendered and checked; they are simply not/)
   })
 })
 

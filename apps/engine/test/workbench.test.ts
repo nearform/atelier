@@ -462,3 +462,142 @@ describe('DESIGN.md describes the run that produced it', () => {
     expect(doc).toMatch(/\|\s*`button`\s*\|/)
   })
 })
+
+describe('a refinement is judged against the one it replaces', () => {
+  /**
+   * The question these tests exist for is "did that help?".
+   *
+   * Until tier 2 ran on refinements the answer was a shrug: the judge scored
+   * a component once, when it was born in the fan-out, and every change after
+   * that was unmeasured. The comparison is only possible because the score
+   * travels with the component, so what is really under test is that the
+   * record is written, read back, and differenced — not that a model can be
+   * called.
+   *
+   * The judge is scripted. A real one would make this suite cost money and
+   * fail without a key, and neither has anything to do with the arithmetic.
+   */
+  const scripted = (scores: { hierarchy: number; clarity: number; craft: number }) => {
+    let calls = 0
+    return {
+      calls: () => calls,
+      choice: {
+        note: 'Tier 2 is judged by a scripted double.',
+        judge: {
+          id: 'scripted',
+          async judge() {
+            calls += 1
+            return {
+              source: 'judge' as const,
+              ...scores,
+              score: Math.round(
+                ((scores.hierarchy + scores.clarity + scores.craft) / 30) * 100,
+              ),
+              reason: 'Scripted.',
+              findings: [],
+            }
+          },
+        },
+      },
+    }
+  }
+
+  const metaOf = (name: string) =>
+    JSON.parse(readFileSync(join(systemDir, 'src', name, 'meta.json'), 'utf8')) as {
+      judged?: { source: string; score?: number; at?: string }
+    }
+
+  // `switch` has never been refined in this file, so it carries no record —
+  // which is the state every component in this project was in until now.
+  test(
+    'the first one is scored, and says there is nothing to compare it with',
+    { timeout: 120_000 },
+    async () => {
+      const { applyRefinement } = await import('../src/refine.js')
+      const { compile, emitCss } = await import('@atelier/charter')
+      writeFileSync(join(systemDir, 'src', 'tokens.css'), emitCss(compile(pristine)))
+
+      expect(metaOf('switch').judged).toBeUndefined()
+
+      const judge = scripted({ hierarchy: 6, clarity: 6, craft: 6 })
+      const result = await applyRefinement({
+        systemDir,
+        component: 'switch',
+        notes: 'rounder',
+        fromDirectionId: 'quiet',
+        charterPath,
+        charterCheck: { verdict: 'matches', matches: true },
+        judge: judge.choice,
+      })
+
+      expect(result!.run?.ok).toBe(true)
+      expect(judge.calls()).toBe(1)
+
+      // Scored, but not compared: a delta of zero would be a claim nobody made.
+      expect(result!.run?.judged.after).toMatchObject({ source: 'judge', score: 60 })
+      expect(result!.run?.judged.before).toBeNull()
+      expect(result!.run?.judged.movement).toBeNull()
+
+      // On disk, with a date, because that is what the next one reads.
+      const judged = metaOf('switch').judged!
+      expect(judged.source).toBe('judge')
+      expect(judged.score).toBe(60)
+      expect(Date.parse(judged.at!)).not.toBeNaN()
+    },
+  )
+
+  test('the next one is a comparison', { timeout: 120_000 }, async () => {
+    const { applyRefinement } = await import('../src/refine.js')
+    const judge = scripted({ hierarchy: 8, clarity: 7, craft: 6 })
+    const result = await applyRefinement({
+      systemDir,
+      component: 'switch',
+      notes: 'bolder',
+      fromDirectionId: 'quiet',
+      charterPath,
+      charterCheck: { verdict: 'matches', matches: true },
+      judge: judge.choice,
+    })
+
+    expect(result!.run?.ok).toBe(true)
+    const movement = result!.run?.judged.movement
+    expect(movement).toMatchObject({ before: 60, after: 70, delta: 10, direction: 'better' })
+
+    // Per axis, because an average hides the axis that got worse.
+    expect(movement!.axes).toEqual([
+      { axis: 'hierarchy', before: 6, after: 8, delta: 2 },
+      { axis: 'clarity', before: 6, after: 7, delta: 1 },
+      { axis: 'craft', before: 6, after: 6, delta: 0 },
+    ])
+  })
+
+  test(
+    'a refinement nobody judged drops the old score rather than keeping it',
+    { timeout: 120_000 },
+    async () => {
+      const { applyRefinement } = await import('../src/refine.js')
+      const { abstainingJudge } = await import('@atelier/critic')
+
+      const result = await applyRefinement({
+        systemDir,
+        component: 'switch',
+        notes: 'rounder',
+        fromDirectionId: 'quiet',
+        charterPath,
+        charterCheck: { verdict: 'matches', matches: true },
+        judge: { judge: abstainingJudge, note: 'No judge is configured.' },
+      })
+
+      expect(result!.run?.ok).toBe(true)
+
+      // The 70 belonged to a rendering that no longer exists. Leaving it in
+      // place would put a number on a component nobody scored, which is the
+      // quiet fiction ADR-0029 is about — so the record is replaced by the
+      // abstention, and the comparison declines rather than inventing one.
+      expect(metaOf('switch').judged?.source).toBe('abstained')
+      expect(result!.run?.judged.before).toMatchObject({ source: 'judge', score: 70 })
+      expect(result!.run?.judged.after).toMatchObject({ source: 'abstained' })
+      expect(result!.run?.judged.movement).toBeNull()
+    },
+  )
+})

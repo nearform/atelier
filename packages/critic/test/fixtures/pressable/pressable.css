@@ -1,0 +1,16 @@
+/* The same control as `broken`, styled correctly where it matters here: a
+   press changes the background, and it does so from the state a press is
+   actually made from — hover. A check that only ever fires is not a check. */
+.at-pressable {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid #333333;
+  background: #ffffff;
+  color: #111111;
+  font-size: 14px;
+}
+.at-pressable:hover { background: #f0f0f0; }
+.at-pressable:active { background: #d0d0d0; }
+.at-pressable:focus-visible { outline: 2px solid #0000ff; outline-offset: 2px; }

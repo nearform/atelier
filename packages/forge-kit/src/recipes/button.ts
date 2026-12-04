@@ -5,6 +5,11 @@ export const button: Recipe = {
   tokens: [
     { name: '--at-button-bg', value: 'var(--at-brand-solid)' },
     { name: '--at-button-bg-hover', value: 'var(--at-brand-solid-hover)' },
+    {
+      name: '--at-button-bg-active',
+      value: 'var(--at-brand-solid-active)',
+      note: 'Pressed. It has to differ from hover, or a press shows nothing.',
+    },
     { name: '--at-button-fg', value: 'var(--at-brand-text-on-solid)' },
     { name: '--at-button-border', value: 'transparent' },
     { name: '--at-button-radius', value: 'var(--at-radius-control)' },
@@ -33,6 +38,7 @@ export const button: Recipe = {
       tokens: {
         '--at-button-bg': 'var(--at-brand-solid)',
         '--at-button-bg-hover': 'var(--at-brand-solid-hover)',
+        '--at-button-bg-active': 'var(--at-brand-solid-active)',
         '--at-button-fg': 'var(--at-brand-text-on-solid)',
         '--at-button-border': 'transparent',
       },
@@ -42,6 +48,7 @@ export const button: Recipe = {
       tokens: {
         '--at-button-bg': 'var(--at-surface)',
         '--at-button-bg-hover': 'var(--at-surface-hover)',
+        '--at-button-bg-active': 'var(--at-surface-active)',
         '--at-button-fg': 'var(--at-text)',
         '--at-button-border': 'var(--at-border-strong)',
       },
@@ -51,6 +58,7 @@ export const button: Recipe = {
       tokens: {
         '--at-button-bg': 'transparent',
         '--at-button-bg-hover': 'var(--at-brand-surface)',
+        '--at-button-bg-active': 'var(--at-brand-surface-hover)',
         '--at-button-fg': 'var(--at-brand-text)',
         '--at-button-border': 'transparent',
       },
@@ -60,6 +68,7 @@ export const button: Recipe = {
       tokens: {
         '--at-button-bg': 'var(--at-critical-solid)',
         '--at-button-bg-hover': 'var(--at-critical-solid-hover)',
+        '--at-button-bg-active': 'var(--at-critical-solid-active)',
         '--at-button-fg': 'var(--at-critical-text-on-solid)',
         '--at-button-border': 'transparent',
       },
@@ -93,6 +102,15 @@ export const button: Recipe = {
     {
       selector: '.at-button:hover:not([disabled]):not([data-pending])',
       declarations: { background: 'var(--at-button-bg-hover)' },
+    },
+    {
+      // After hover, and deliberately: the two selectors have the same
+      // specificity, so source order is the only thing that makes a press
+      // visible while the pointer is still over the button — which is every
+      // press made with a mouse.
+      selector: '.at-button:active:not([disabled]):not([data-pending])',
+      note: 'Pressed. Distinct from hover, or the press is invisible.',
+      declarations: { background: 'var(--at-button-bg-active)' },
     },
     {
       selector: '.at-button:focus-visible',

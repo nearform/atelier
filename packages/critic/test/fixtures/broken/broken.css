@@ -15,3 +15,6 @@
 /* 3. focus-visible is styled identically to hover. */
 .at-broken:hover { background: #f0f0f0; }
 .at-broken:focus-visible { background: #f0f0f0; }
+/* 4. There is no :active rule at all, so a press is a picture of hover. This
+      is not invented for the fixture: it is what the real Button recipe did
+      for seven milestones, and no check saw it. */

@@ -81,6 +81,13 @@ export const MEASURE_SOURCE = String.raw`
       outline: [s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset].join('|'),
       uaOutline: s.outlineStyle === 'auto',
       rest: [s.boxShadow, s.borderColor, s.borderWidth, s.backgroundColor, s.color].join('|'),
+      // Separate, because a press is sometimes a nudge rather than a colour
+      // and a check reading only the paint signature would call that no
+      // feedback at all. Kept out of that signature on purpose: the
+      // focus-vs-hover comparison has been right for seven milestones
+      // without it, and this is not the change that should alter it.
+      // (No backticks in here: the whole file is one raw template.)
+      transform: s.transform,
     }
   }
 

@@ -256,6 +256,13 @@ export function compile(charter: Charter): Compiled {
       map[`--at-${name}-border`] = `var(--at-${name}-7)`
       map[`--at-${name}-solid`] = `var(--at-${name}-9)`
       map[`--at-${name}-solid-hover`] = `var(--at-${name}-10)`
+      // Pressed is the next step along the same ramp, so press feedback is as
+      // visible as hover feedback by construction rather than by taste: 9 → 10
+      // → 11 moves lightness about four and a half points each time, in
+      // whichever direction the scheme runs. The step is shared with
+      // `--at-${name}-text`, which is fine — `--at-focus-ring` has always
+      // shared step 9 with `--at-${name}-solid`.
+      map[`--at-${name}-solid-active`] = `var(--at-${name}-11)`
       map[`--at-${name}-text`] = `var(--at-${name}-11)`
       map[`--at-${name}-text-on-solid`] =
         textOnSolid(ramps[scheme][name]!, ink).use === 'paper' ? '#ffffff' : inkToken
@@ -282,6 +289,7 @@ export function compile(charter: Charter): Compiled {
       const onSolid = textOnSolid(a, ink).color
       text.push([`${scheme}: ${name}-text-on-solid on ${name}-solid`, onSolid, a[8]!])
       text.push([`${scheme}: ${name}-text-on-solid on ${name}-solid-hover`, onSolid, a[9]!])
+      text.push([`${scheme}: ${name}-text-on-solid on ${name}-solid-active`, onSolid, a[10]!])
     }
     for (const [pair, fg, bg] of text) {
       const ratio = round(contrastOklch(fg, bg))

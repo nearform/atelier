@@ -11,7 +11,9 @@
     "mastra-studio": "mastra dev",
     "measure": "tsx scripts/measure-memory.mts",
     "judge": "tsx scripts/measure-judge.mts",
-    "rebuild": "tsx scripts/rebuild-library.mts"
+    "rebuild": "tsx scripts/rebuild-library.mts",
+    "cost": "tsx scripts/cost.mts",
+    "refine-score": "tsx scripts/measure-refine.mts"
   },
   "dependencies": {
     "@atelier/charter": "workspace:*",
@@ -23,7 +25,8 @@
     "@atelier/forge-kit": "workspace:*",
     "@atelier/preview": "workspace:*",
     "@atelier/memory": "workspace:*",
-    "@atelier/critic": "workspace:*"
+    "@atelier/critic": "workspace:*",
+    "@libsql/client": "^0.15.0"
   },
   "devDependencies": {
     "vitest": "^3.2.7",

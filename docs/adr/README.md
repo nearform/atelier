@@ -37,3 +37,7 @@ once accepted; a changed mind produces a new record that supersedes the old one.
 | [0026](0026-the-studio-writes.md) | The studio writes, and every write has a free rehearsal | Accepted |
 | [0027](0027-a-package-carries-its-own-charter.md) | A package carries the charter that produced it, and says where it sits | Accepted |
 | [0028](0028-atomicity-follows-the-decision.md) | Atomicity follows the unit of the decision | Accepted |
+| [0029](0029-a-rate-is-recorded-with-the-call.md) | A rate is recorded with the call, not looked up later | Accepted |
+| [0030](0030-a-score-travels-with-the-component.md) | A score travels with the component, so a refinement can be compared | Accepted |
+| [0031](0031-the-sampler-covers-the-matrix.md) | The sampler covers the matrix rather than ranking it | Accepted |
+| [0032](0032-a-press-has-to-show-something.md) | A press has to show something, and a check has to say so | Accepted |

@@ -25,6 +25,7 @@ describe('rendered checks reject a broken component', () => {
         id: 'default--focus-visible', variant: 'default', state: 'focus-visible',
         pseudo: 'focus-visible',
       },
+      { id: 'default--active', variant: 'default', state: 'active', pseudo: 'active' },
     ],
     constraints,
     schemes: ['light'],
@@ -47,7 +48,38 @@ describe('rendered checks reject a broken component', () => {
     expect(found[0]!.message).toContain('identical')
   }, 60_000)
 
+  test('catches a press that renders identically to hover', async () => {
+    // The defect the tier-2 judge found in the real Button, which tier 1 had
+    // no opinion about for seven milestones: the component declares a pressed
+    // state, renders it, and has no `:active` rule, so pressing shows nothing.
+    const found = (await findings).filter((f) => f.rule === 'pressed')
+    expect(found.length).toBe(1)
+    expect(found[0]!.severity).toBe(1)
+    expect(found[0]!.message).toContain('identically to hover')
+  }, 60_000)
+
   test('every finding names a concrete fix', async () => {
     for (const f of await findings) expect(f.fix.length).toBeGreaterThan(10)
+  }, 60_000)
+})
+
+describe('and accepts one that gives feedback on press', () => {
+  // A check that only ever fires is not a check. Same control, same stories,
+  // one `:active` rule — and the finding has to disappear.
+  const findings = checkRendered({
+    componentDir: dir('pressable'),
+    componentName: 'pressable',
+    tokensCss: ':root { --at-surface: #ffffff; --at-text: #111111; }',
+    stories: [
+      { id: 'default--default', variant: 'default', state: 'default' },
+      { id: 'default--hover', variant: 'default', state: 'hover', pseudo: 'hover' },
+      { id: 'default--active', variant: 'default', state: 'active', pseudo: 'active' },
+    ],
+    constraints,
+    schemes: ['light'],
+  })
+
+  test('says nothing about the press', async () => {
+    expect((await findings).filter((f) => f.rule === 'pressed')).toHaveLength(0)
   }, 60_000)
 })

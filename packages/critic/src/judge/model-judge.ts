@@ -35,6 +35,15 @@ export type JudgeModelRequest = {
   images: JudgeImage[]
   /** The facts that are not in the pictures. */
   prompt: string
+  /**
+   * What is being judged, for whoever is keeping books on the adapter.
+   *
+   * The critic has no use for it — the component name is already in the
+   * prompt. It is here so the adapter can label a cost row without parsing
+   * the prompt back apart, which is the kind of thing that works until a
+   * sentence is reworded.
+   */
+  subject: string
 }
 
 /**
@@ -53,18 +62,23 @@ export type ModelJudgeOptions = {
   /**
    * How many screenshots to send.
    *
-   * A component with four variants across six states in two schemes is 48
-   * images. Sending all of them costs a great deal and judges worse: the
-   * signal for "does my eye go to the right place" is in the resting states,
-   * and forty pictures of a button is an invitation to comment on whichever
-   * one happened to be last.
+   * There is still a budget: forty pictures of a button is an invitation to
+   * comment on whichever one happened to be last. But the budget is no longer
+   * eight. Eight was chosen to control cost, and ADR-0029 measured that
+   * images are not where the cost is — output is about four fifths of a call,
+   * and a screenshot of a button is worth roughly fifty input tokens.
+   *
+   * Sixteen is what full coverage of the largest component in the catalogue
+   * costs: a Button is four variants at rest in two schemes (8) plus its four
+   * other states in two schemes (8). Every other component's entire matrix is
+   * twelve pictures or fewer, so sixteen shows all of it.
    */
   maxImages?: number
   /** Abstain rather than hang. The loop has a person waiting at the end of it. */
   timeoutMs?: number
 }
 
-const DEFAULT_MAX_IMAGES = 8
+const DEFAULT_MAX_IMAGES = 16
 const DEFAULT_TIMEOUT_MS = 90_000
 
 const MEDIA_TYPES: Record<string, string> = {
@@ -80,33 +94,122 @@ const abstain = (reason: string): Verdict => ({
   findings: [],
 })
 
+/** The component untouched: the state it sits in before anyone does anything. */
+const RESTING = new Set(['default', 'off', 'unchecked', 'empty'])
+
+/**
+ * How badly a state wants to be seen, once resting states are covered.
+ *
+ * Disabled and focus-visible first because the rubric's own bands say that is
+ * where the marks are lost. Everything else after, alphabetically, so the
+ * choice is reproducible rather than source-order dependent.
+ */
+const urgency = (state: string): number =>
+  state === 'disabled' ? 0 : state === 'focus-visible' ? 1 : 2
+
 /**
  * Which stories to show.
  *
- * Resting states first, one per variant per scheme, because that is where
- * hierarchy and clarity live. Then the states most often under-designed —
- * disabled, then focus-visible — which is where the rubric's own bands say
- * the marks are lost. Deterministic, so two runs on the same component look
- * at the same pictures and a difference in score is the judge's, not the
- * sampler's.
+ * **This is a coverage problem, not a ranking problem**, and treating it as a
+ * ranking is what the first version got wrong. It sorted every story by how
+ * interesting its state was and took the first eight. For a Button — four
+ * variants, two schemes — the eight resting shots filled the budget exactly,
+ * so hover, focus, active and disabled were never sent. For a Switch, the
+ * casualty was `on`. The judge was shown a switch that is never on and asked
+ * whether it reads clearly.
+ *
+ * It said what you would expect. Three refinement judgements out of three
+ * docked clarity and craft because *"only the default state was rendered"* —
+ * which was false, and which nothing in the request contradicted. That is the
+ * sampler's finding, not the component's.
+ *
+ * So the budget is spent on two coverage goals instead:
+ *
+ * 1. **Every variant at rest, in both schemes.** Hierarchy is a comparison
+ *    between variants; you cannot make it from one picture.
+ * 2. **Every other state, in both schemes, once.** One variant is enough to
+ *    answer "is there a focus ring and does it differ from hover" — repeating
+ *    it per variant buys nothing.
+ *
+ * When both fit, both are taken whole and anything left over is filled in
+ * rank order. When they do not, neither may starve the other: each is
+ * guaranteed half the budget, and whichever needs less than half gives its
+ * surplus to the other. Under the old code the first goal took everything and
+ * the second got nothing, silently.
+ *
+ * Deterministic throughout, so two runs on the same component look at the
+ * same pictures and a difference in score is the judge's, not the sampler's.
  */
 export function selectStories(stories: JudgeStory[], limit: number): JudgeStory[] {
-  const rank = (story: JudgeStory): number => {
-    if (story.state === 'default' || story.state === 'off' || story.state === 'unchecked') return 0
-    if (story.state === 'disabled') return 1
-    if (story.state === 'focus-visible') return 2
-    return 3
-  }
+  if (limit <= 0) return []
 
-  return [...stories]
+  const resting = stories.filter((story) => RESTING.has(story.state))
+  const rest = stories.filter((story) => !RESTING.has(story.state))
+
+  // Order within each goal. Resting goes variant-major so that a budget too
+  // small for every variant still shows the ones it does show in *both*
+  // schemes — a verdict on one scheme is half a verdict.
+  const restingOrder = [...resting].sort(
+    (a, b) =>
+      a.variant.localeCompare(b.variant) ||
+      a.scheme.localeCompare(b.scheme) ||
+      a.id.localeCompare(b.id),
+  )
+
+  // One representative per state per scheme, most-wanted state first.
+  const seen = new Set<string>()
+  const stateOrder = [...rest]
     .sort(
       (a, b) =>
-        rank(a) - rank(b) ||
+        urgency(a.state) - urgency(b.state) ||
+        a.state.localeCompare(b.state) ||
         a.scheme.localeCompare(b.scheme) ||
         a.variant.localeCompare(b.variant) ||
         a.id.localeCompare(b.id),
     )
-    .slice(0, limit)
+    .filter((story) => {
+      const key = `${story.state}--${story.scheme}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+
+  // Split the budget. The max() is what stops either goal starving the other:
+  // a goal is cut to half the budget only when the other one actually needs
+  // the room, and never below half.
+  const half = Math.floor(limit / 2)
+  const restingBudget = Math.min(
+    restingOrder.length,
+    Math.max(half, limit - stateOrder.length),
+  )
+  const stateBudget = limit - restingBudget
+
+  const picked = [...restingOrder.slice(0, restingBudget), ...stateOrder.slice(0, stateBudget)]
+
+  // Whatever is still unspent goes to the stories neither goal reached —
+  // the same state on another variant, usually. Better a full budget than a
+  // tidy one.
+  if (picked.length < limit) {
+    const taken = new Set(picked.map((story) => `${story.id}--${story.scheme}`))
+    for (const story of [...restingOrder, ...rest]) {
+      if (picked.length >= limit) break
+      const key = `${story.id}--${story.scheme}`
+      if (taken.has(key)) continue
+      taken.add(key)
+      picked.push(story)
+    }
+  }
+
+  // Resting first in what the judge actually sees: the eye goes to the first
+  // picture, and the first picture should be the component at rest.
+  return picked.sort(
+    (a, b) =>
+      Number(!RESTING.has(a.state)) - Number(!RESTING.has(b.state)) ||
+      urgency(a.state) - urgency(b.state) ||
+      a.variant.localeCompare(b.variant) ||
+      a.scheme.localeCompare(b.scheme) ||
+      a.id.localeCompare(b.id),
+  )
 }
 
 function loadImages(stories: JudgeStory[]): { images: JudgeImage[]; missing: number } {
@@ -135,11 +238,25 @@ function loadImages(stories: JudgeStory[]): { images: JudgeImage[]; missing: num
   return { images, missing }
 }
 
-/** The facts that are not visible in a screenshot. */
+/**
+ * The facts that are not visible in a screenshot.
+ *
+ * Including, since the sampler was measured, **how much of the matrix the
+ * pictures represent**. The prompt used to say only how many states were in
+ * front of the judge, never how many existed, so a judge shown eight resting
+ * shots had no way to know that thirty-two others had been rendered and had
+ * passed. It concluded, reasonably, that they had not been — and marked the
+ * component down for it, every time. The sentence below is the correction,
+ * and it is cheap: a judge told what it cannot see stops inventing a reason
+ * for the gap.
+ */
 export function renderPrompt(input: JudgeInput, shown: number, missing: number): string {
   const floor = Object.entries(input.charter.qualityFloor)
     .map(([axis, value]) => `${axis} ${value}`)
     .join(', ')
+
+  const rendered = input.stories.length
+  const unseen = Math.max(0, rendered - shown)
 
   return [
     `Component: ${input.component}`,
@@ -148,8 +265,17 @@ export function renderPrompt(input: JudgeInput, shown: number, missing: number):
     input.charter.density ? `Intended density: ${input.charter.density}` : '',
     `The system's quality floor is ${floor} out of 10.`,
     '',
-    `You are shown ${shown} rendered state(s)` +
-      (missing ? `; ${missing} could not be captured and are not in front of you.` : '.'),
+    `This component was rendered in ${rendered} state(s) across both colour ` +
+      `schemes, and every one of them cleared the blocking deterministic ` +
+      `checks: contrast, target size, focus indicators, token discipline and ` +
+      `its keyboard contract.`,
+    `You are shown ${shown} of them.`,
+    unseen
+      ? `The other ${unseen} were rendered and checked; they are simply not in ` +
+        `front of you. Judge what you can see. Do not mark the component down ` +
+        `for states you were not shown.`
+      : '',
+    missing ? `A further ${missing} could not be captured at all.` : '',
     '',
     'The component resolves these tokens. Every value is a reference into the',
     'design system, never a literal:',
@@ -188,6 +314,7 @@ export function createModelJudge(opts: ModelJudgeOptions): Judge {
         instructions: CRITIC_INSTRUCTIONS,
         images,
         prompt: renderPrompt(input, images.length, missing),
+        subject: input.component,
       }
 
       let raw: unknown

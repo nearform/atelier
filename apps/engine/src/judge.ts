@@ -11,6 +11,7 @@
  */
 import type { Judge } from '@atelier/critic'
 import { abstainingJudge, createModelJudge } from '@atelier/critic'
+import { recorderFor, type CallContext } from './cost/recorder.js'
 import { DEFAULT_JUDGE_MODEL, createCriticAgent, judgeModelFromAgent } from './mastra/agents/critic.js'
 
 export type JudgeChoice = {
@@ -19,7 +20,10 @@ export type JudgeChoice = {
   note: string
 }
 
-export function judgeFromEnv(env: NodeJS.ProcessEnv = process.env): JudgeChoice {
+export function judgeFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  context: CallContext = { step: 'judge' },
+): JudgeChoice {
   const model = env.ATELIER_JUDGE_MODEL ?? DEFAULT_JUDGE_MODEL
 
   if (!env.ANTHROPIC_API_KEY) {
@@ -32,8 +36,13 @@ export function judgeFromEnv(env: NodeJS.ProcessEnv = process.env): JudgeChoice 
     }
   }
 
+  // Every call the judge makes is booked. The recorder is built here, next to
+  // the decision to have a judge at all, so there is no configuration under
+  // which the product calls a model and does not write down what it cost.
   return {
-    judge: createModelJudge({ model: judgeModelFromAgent(createCriticAgent(model), model) }),
-    note: `Tier 2 is judged by ${model}.`,
+    judge: createModelJudge({
+      model: judgeModelFromAgent(createCriticAgent(model), model, recorderFor(context)),
+    }),
+    note: `Tier 2 is judged by ${model}. Every call is recorded in model_call.`,
   }
 }

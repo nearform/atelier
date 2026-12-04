@@ -7,4 +7,6 @@ export const stories = [
     render: () => <Broken>Go</Broken> },
   { id: 'default--focus-visible', variant: 'default', state: 'focus-visible',
     pseudo: 'focus-visible' as const, render: () => <Broken>Go</Broken> },
+  { id: 'default--active', variant: 'default', state: 'active',
+    pseudo: 'active' as const, render: () => <Broken>Go</Broken> },
 ]

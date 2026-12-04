@@ -146,9 +146,13 @@ const fanOut = createStep({
   id: 'fan-out',
   inputSchema: PassInputSchema,
   outputSchema: PassStateSchema,
-  execute: async ({ inputData, writer }) => {
+  execute: async ({ inputData, writer, runId }) => {
     // One place decides whether tier 2 happens, and it says which either way.
-    const { judge, note } = judgeFromEnv()
+    const { judge, note } = judgeFromEnv(process.env, {
+      runId,
+      workflow: 'componentPass',
+      step: 'judge/round-1',
+    })
     void writer?.write?.({ type: 'progress', payload: { line: `judge     ${note}` } })
 
     const result = await runFanOut({
@@ -189,7 +193,7 @@ const decide = createStep({
   outputSchema: PassStateSchema,
   suspendSchema: ChooseDirectionSuspendSchema,
   resumeSchema: ChooseDirectionResumeSchema,
-  execute: async ({ inputData, resumeData, suspend, writer }) => {
+  execute: async ({ inputData, resumeData, suspend, writer, runId }) => {
     // Nothing survived the gate, or the loop is over. Do not ask a question
     // with no answers in it.
     if (inputData.done || inputData.failed) return inputData
@@ -210,8 +214,32 @@ const decide = createStep({
       const current = inputData.rungsById[chosenId]
       if (!current) return { ...inputData, done: true, chosenId, notes: undefined }
       const moved = applyNudges(current, nudges)
+      // The score was for the component as it was shown. Nudging it makes
+      // that score describe something that no longer exists, so it is
+      // withdrawn here rather than carried along to be recorded on disk by
+      // the write step. The write step then judges the real thing.
+      const payload = moved.moved
+        ? {
+            ...inputData.payload,
+            directions: inputData.payload.directions.map((direction) =>
+              direction.id === chosenId
+                ? {
+                    ...direction,
+                    verdict: {
+                      source: 'abstained' as const,
+                      reason:
+                        'Judged, then nudged. The score was for the component as it was ' +
+                        'shown, and these notes changed it, so it no longer applies.',
+                      findings: [],
+                    },
+                  }
+                : direction,
+            ),
+          }
+        : inputData.payload
       return {
         ...inputData,
+        payload,
         done: true,
         chosenId,
         notes,
@@ -309,7 +337,11 @@ const decide = createStep({
       skipRendered: inputData.skipRendered,
       artefactRoot: join(inputData.artefactRoot, `round-${round}`),
       preview: previewFor(inputData),
-      judge: judgeFromEnv().judge,
+      judge: judgeFromEnv(process.env, {
+        runId,
+        workflow: 'componentPass',
+        step: `judge/round-${round}`,
+      }).judge,
       directions: directionsFor(nudgedById, inputData.labelsById),
       log: (line) => void writer?.write?.({ type: 'progress', payload: { line } }),
     })
@@ -387,7 +419,7 @@ const write = createStep({
   id: 'write',
   inputSchema: PassStateSchema,
   outputSchema: PassOutputSchema,
-  execute: async ({ inputData, writer }) => {
+  execute: async ({ inputData, writer, runId }) => {
     if (inputData.failed || !inputData.chosenId) {
       return {
         ok: false,
@@ -414,7 +446,30 @@ const write = createStep({
       .filter(([id]) => id !== inputData.chosenId)
       .map(([id, rungs]) => ({ id, rungs }))
 
+    // What is written is judged, and judged against what it actually is.
+    //
+    // Usually that costs nothing: the fan-out judged this exact direction a
+    // few minutes ago, planning is pure, so the files about to be written are
+    // the files it looked at. A second call would buy the same answer twice.
+    // The exception is the one case where the component changed after it was
+    // scored — accepted with notes — and there the score was withdrawn, so
+    // tier 2 runs again on the thing that is really being written.
+    const carried = inputData.payload.directions.find(
+      (direction) => direction.id === inputData.chosenId,
+    )?.verdict
+    const tier2 =
+      carried?.source === 'judge'
+        ? { verdict: carried }
+        : {
+            judge: judgeFromEnv(process.env, {
+              runId,
+              workflow: 'componentPass',
+              step: 'judge/write',
+            }).judge,
+          }
+
     const result = await runComponentPass({
+      tier2,
       charterPath: inputData.charterPath,
       brief: inputData.brief,
       outDir: inputData.outDir,

@@ -31,6 +31,9 @@ import { applyCharterEdits, readCharterFields } from '@atelier/charter'
 import { reportCharterEdit } from '@atelier/pipeline'
 import { CharterEditsSchema } from '@atelier/contracts'
 import { decisionFromSuspendPayload, type Decision } from '@atelier/contracts'
+import { sharedLedger } from './cost/recorder.js'
+import { EFFECTIVE_FROM, UNMODELLED } from './cost/pricing.js'
+import { summarise } from './cost/summary.js'
 import { PassInputSchema } from './mastra/workflows/state.js'
 import { SystemInputSchema } from './mastra/workflows/system-pass.js'
 import { z } from 'zod'
@@ -255,6 +258,29 @@ export async function startEngineServer(opts: EngineServerOptions): Promise<Engi
         // --- the generated system -------------------------------------
         if (req.method === 'GET' && path === '/system') {
           return send(200, readSystem(systemDir))
+        }
+
+        // --- what it has cost -----------------------------------------
+        // Before the component route, like the charter: "cost" would match it.
+        if (req.method === 'GET' && path === '/system/cost') {
+          const ledger = await sharedLedger()
+          const [totals, runs, recent] = await Promise.all([
+            ledger.totals(),
+            ledger.runs(20),
+            ledger.recent(40),
+          ])
+          // The caveats travel with the figure. A cost shown without them
+          // invites a comparison against an invoice that it cannot win.
+          return send(200, {
+            totals,
+            runs,
+            recent,
+            // Computed here so the studio and the CLI cannot drift into two
+            // different stories about the same rows.
+            summary: summarise(totals),
+            ratesCheckedOn: EFFECTIVE_FROM,
+            unmodelled: UNMODELLED,
+          })
         }
 
         // --- the charter ----------------------------------------------

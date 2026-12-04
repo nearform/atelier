@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { Axis, SystemRefinePlan, SystemRefineResult } from '@/lib/system'
+import type { Axis, SystemRefineResult, SystemRefinePlan } from '@/lib/system'
 
 const AXES: Axis[] = ['radius', 'padding', 'weight', 'duration']
 
@@ -265,12 +265,15 @@ function Outcome({ result }: { result: SystemRefineResult }) {
 
   if (result.run.ok) {
     return (
-      <div className="notice" data-tone="ok" style={{ marginTop: 12 }}>
-        <p className="small" style={{ margin: 0 }}>
-          {result.run.components.length} components regenerated and written —{' '}
-          {result.run.written.length} files, in one commit.
-        </p>
-      </div>
+      <>
+        <div className="notice" data-tone="ok" style={{ marginTop: 12 }}>
+          <p className="small" style={{ margin: 0 }}>
+            {result.run.components.length} components regenerated and written —{' '}
+            {result.run.written.length} files, in one commit.
+          </p>
+        </div>
+        <Scores judged={result.judged} />
+      </>
     )
   }
 
@@ -288,6 +291,73 @@ function Outcome({ result }: { result: SystemRefineResult }) {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/**
+ * What the change did to each component, one row each.
+ *
+ * Not an average. "Tighter" can lift six components and cost the seventh four
+ * points, and the mean of those is precisely the number that hides it — the
+ * one component that got worse is the reason anyone is looking.
+ */
+function Scores({ judged }: { judged?: SystemRefineResult['judged'] }) {
+  if (!judged?.length) return null
+
+  const compared = judged.filter((entry) => entry.movement)
+  if (!compared.length) {
+    const reason = judged[0]
+    return (
+      <p className="small muted" style={{ marginTop: 10 }}>
+        No component had a recorded score to compare against, so there is no before and
+        after this time. {reason?.after?.source === 'judge'
+          ? 'Each one is scored now, so the next change to the system will have one.'
+          : reason?.note}
+      </p>
+    )
+  }
+
+  return (
+    <div style={{ marginTop: 10 }}>
+      <table>
+        <thead>
+          <tr>
+            <th>Component</th>
+            <th>Before</th>
+            <th>After</th>
+            <th>Change</th>
+          </tr>
+        </thead>
+        <tbody>
+          {compared.map((entry) => (
+            <tr key={entry.name}>
+              <td>{entry.displayName}</td>
+              <td>{entry.movement!.before}</td>
+              <td>{entry.movement!.after}</td>
+              <td
+                style={{
+                  color:
+                    entry.movement!.direction === 'worse'
+                      ? 'var(--warn)'
+                      : entry.movement!.direction === 'better'
+                        ? 'var(--ok)'
+                        : undefined,
+                }}
+              >
+                {entry.movement!.delta > 0 ? '+' : ''}
+                {entry.movement!.delta}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {compared.length < judged.length ? (
+        <p className="small muted" style={{ marginTop: 6 }}>
+          {judged.length - compared.length} of {judged.length} had no earlier score to compare
+          against and are not listed. They have one now.
+        </p>
+      ) : null}
     </div>
   )
 }

@@ -349,3 +349,6 @@ button.primary:hover:not(:disabled) { filter: brightness(1.08); }
 .notice[data-tone='ok'] { border-left-color: var(--ok); }
 
 tr[data-dim="true"] td { opacity: 0.62; }
+
+/* A chip that is reporting something the reader should not skim past. */
+.chip[data-tone='warn'] { border-color: var(--warn); color: var(--warn); }

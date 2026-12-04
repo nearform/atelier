@@ -76,6 +76,20 @@ export default async function ComponentPage({
             {component.verified.behaviour} contract
           </span>
         ) : null}
+        {/*
+          The score this rendering was given, not one inherited from an
+          earlier version of the component. A refinement rewrites it, and
+          when tier 2 did not run it is removed rather than left behind.
+        */}
+        {component.judged?.source === 'judge' ? (
+          <span className="badge" data-tone="accent" title={component.judged.reason}>
+            judged {component.judged.score}/100
+          </span>
+        ) : component.judged ? (
+          <span className="badge" title={component.judged.reason}>
+            not judged
+          </span>
+        ) : null}
       </div>
 
       <nav className="tabs">

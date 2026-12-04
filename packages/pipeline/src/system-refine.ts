@@ -21,7 +21,8 @@
 import { rmSync } from 'node:fs'
 import { loadMemory, type ProjectMemory } from '@atelier/memory'
 import type { Direction } from '@atelier/forge-kit'
-import type { Finding } from '@atelier/critic'
+import type { Verdict } from '@atelier/contracts'
+import type { Finding, Judge } from '@atelier/critic'
 import { commitStaged, loadCharter, stageComponent } from './component-pass.js'
 
 export type SystemRefineItem = {
@@ -36,6 +37,8 @@ export type SystemRefineOutcome = {
   ok: boolean
   /** Only the blocking ones; the rest are advice and do not stop a write. */
   findings: Finding[]
+  /** Tier 2 on this component's new rendering, when a judge was given. */
+  verdict?: Verdict
 }
 
 export type SystemRefineResult = {
@@ -59,6 +62,17 @@ export async function refineSystem(opts: {
   skipRendered?: boolean
   /** Read before committing, so the decisions it holds reach `DESIGN.md`. */
   memory?: { path: string; system: string }
+  /**
+   * Tier 2 on every component, one model call each.
+   *
+   * Named rather than inferred because the multiplication is the point: a
+   * system refinement over eight components is eight judge calls, and that
+   * is a decision the caller makes with its eyes open. Judging happens during
+   * staging, so a system that is abandoned has still been judged — the calls
+   * are spent either way, which is the honest cost of finding out whether the
+   * change was an improvement before writing it.
+   */
+  judge?: Judge
   log?: (line: string) => void
 }): Promise<SystemRefineResult> {
   const log = opts.log ?? (() => {})
@@ -88,12 +102,14 @@ export async function refineSystem(opts: {
         outDir: opts.outDir,
         packageName: opts.packageName,
         skipRendered: opts.skipRendered,
+        tier2: opts.judge ? { judge: opts.judge } : undefined,
       })
       staged.push(result)
       outcomes.push({
         name: item.name,
         ok: result.ok,
         findings: result.findings.filter((f) => f.severity <= 1),
+        verdict: result.verdict,
       })
     }
 

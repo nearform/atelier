@@ -27,7 +27,10 @@ import { runFanOut } from '@atelier/pipeline'
 import { judgeFromEnv } from '../src/judge.js'
 
 const runs = Number(process.argv[2] ?? 5)
-const { judge, note } = judgeFromEnv()
+const { judge, note } = judgeFromEnv(process.env, {
+  workflow: 'measure-judge',
+  step: 'stability',
+})
 
 if (judge.id === 'abstaining') {
   console.error(

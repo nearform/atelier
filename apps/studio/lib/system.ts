@@ -7,6 +7,40 @@
  */
 const ENGINE = process.env.ATELIER_ENGINE_ORIGIN ?? 'http://127.0.0.1:4111'
 
+/**
+ * A verdict as the package records it — the engine's `RecordedVerdict`.
+ *
+ * Two shapes, not one with optional scores, for the same reason the engine's
+ * is: an abstention has to be impossible to read a number off.
+ */
+export type RecordedVerdict =
+  | {
+      source: 'judge'
+      hierarchy: number
+      clarity: number
+      craft: number
+      score: number
+      reason: string
+      at: string
+    }
+  | { source: 'abstained'; reason: string; at: string }
+
+export type Movement = {
+  axes: Array<{ axis: 'hierarchy' | 'clarity' | 'craft'; before: number; after: number; delta: number }>
+  before: number
+  after: number
+  delta: number
+  direction: 'better' | 'worse' | 'held'
+}
+
+/** What a refinement did to the score, computed by the engine, never here. */
+export type RefineJudgement = {
+  before: RecordedVerdict | null
+  after: RecordedVerdict | null
+  movement: Movement | null
+  note: string
+}
+
 export type ComponentSummary = {
   name: string
   displayName: string
@@ -18,6 +52,8 @@ export type ComponentSummary = {
   tokenCount: number
   direction?: { id: string; label: string; rationale: string }
   verified?: { typecheck: boolean; rendered: boolean; behaviour: string | null }
+  /** Tier 2 on this rendering, when tier 2 ran on it. */
+  judged?: RecordedVerdict
   generatedAt?: string
   files: string[]
 }
@@ -51,6 +87,78 @@ export const readSystem = (): Promise<SystemSummary | null> =>
 
 export const readComponent = (name: string): Promise<ComponentSummary | null> =>
   get<ComponentSummary>(`/system/${name}`)
+
+export type StepTotal = {
+  workflow: string | null
+  step: string
+  model: string
+  calls: number
+  failed: number
+  unpriced: number
+  unreconciled: number
+  inputTokens: number
+  cachedInputTokens: number
+  cacheWriteTokens: number
+  outputTokens: number
+  costUsd: number
+  ms: number
+}
+
+export type RunTotal = {
+  runId: string | null
+  workflow: string | null
+  at: string
+  calls: number
+  costUsd: number
+  unpriced: number
+}
+
+export type CallRow = {
+  at: string
+  workflow: string | null
+  step: string
+  subject: string | null
+  model: string
+  ok: boolean
+  ms: number
+  inputTokens: number
+  cachedInputTokens: number
+  cacheWriteTokens: number
+  outputTokens: number
+  costUsd: number | null
+  reconciled: boolean
+}
+
+export type CostSummary = {
+  calls: number
+  failed: number
+  unpriced: number
+  unreconciled: number
+  inputTokens: number
+  cachedInputTokens: number
+  cacheWriteTokens: number
+  outputTokens: number
+  costUsd: number
+  split: {
+    inputUsd: number
+    outputUsd: number
+    outputMultiple: number
+    cacheSavedUsd: number
+    cacheWriteOverheadUsd: number
+    remainingCacheHeadroomShare: number
+  } | null
+}
+
+export type CostReport = {
+  summary: CostSummary
+  totals: StepTotal[]
+  runs: RunTotal[]
+  recent: CallRow[]
+  ratesCheckedOn: string
+  unmodelled: string[]
+}
+
+export const readCost = (): Promise<CostReport | null> => get<CostReport>('/system/cost')
 
 export const readFile = (name: string, path: string): Promise<SourceFile | null> =>
   get<SourceFile>(`/system/${name}/file?path=${encodeURIComponent(path)}`)
@@ -126,7 +234,12 @@ export type Finding = { rule: string; severity: number; message: string; fix?: s
 
 export type RefineResult = {
   plan: RefinePlan
-  run?: { ok: boolean; written: string[]; findings: Finding[] }
+  run?: {
+    ok: boolean
+    written: string[]
+    findings: Finding[]
+    judged?: RefineJudgement
+  }
   refused?: string
 }
 
@@ -215,5 +328,7 @@ export type SystemRefineResult = {
     /** Set when every component was staged and none was written. */
     abandoned?: string
   }
+  /** One per component that moved, in the order they were applied. */
+  judged?: Array<{ name: string; displayName: string } & RefineJudgement>
   refused?: string
 }

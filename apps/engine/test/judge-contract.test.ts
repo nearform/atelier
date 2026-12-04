@@ -34,7 +34,19 @@ describe('the critic agent', () => {
     // Read through `getInstructions()`: Mastra does not keep them as a public
     // property, and an agent's instructions may be resolved per request.
     const agent = createCriticAgent()
-    expect(await agent.getInstructions({})).toBe(CRITIC_INSTRUCTIONS)
+    const instructions = (await agent.getInstructions({})) as { content?: unknown }
+    expect(instructions.content).toBe(CRITIC_INSTRUCTIONS)
+  })
+
+  test('marks the rubric cacheable, because it is identical every call', async () => {
+    // Worth a test rather than a comment: the marker is four lines that
+    // nothing else depends on, so deleting it breaks no behaviour and no
+    // type — it just quietly makes every call pay full price for the same
+    // instructions again. Measured at ~66% of the input half (ADR-0029).
+    const instructions = (await createCriticAgent().getInstructions({})) as unknown as {
+      providerOptions?: { anthropic?: { cacheControl?: { type?: string } } }
+    }
+    expect(instructions.providerOptions?.anthropic?.cacheControl?.type).toBe('ephemeral')
   })
 
   test('spends the capable model, because judgement is the whole job', () => {

@@ -26,11 +26,36 @@ import {
   REVISION_VOCABULARY, type Axis, type Direction, type Nudge, type Rungs,
 } from '@atelier/forge-kit'
 import { loadMemory, remember, saveMemory } from '@atelier/memory'
+import { movementBetween, type Movement, type RecordedVerdict } from '@atelier/contracts'
 import {
   refineSystem, refreshDesignDoc, runComponentPass,
   type ComponentRunResult, type SystemRefineResult,
 } from '@atelier/pipeline'
+import { judgeFromEnv, type JudgeChoice } from './judge.js'
 import { readComponent, readSystem } from './system.js'
+
+/**
+ * How a refinement turned out, in tier 2's terms.
+ *
+ * A refinement is the one place in this product where "did that help?" has a
+ * checkable answer. The component existed, it had a score, a person asked for
+ * it to be rounder, and the thing that came back can be scored the same way.
+ * Until this existed the answer was a shrug: the judge ran once, when the
+ * component was born, and every refinement after that was unmeasured.
+ *
+ * `movement` is null whenever either side abstained — including the common
+ * case of a component generated before anything recorded a verdict. A null
+ * says "no comparison", which is different from "no change".
+ */
+export type RefineJudgement = {
+  /** What it scored before this refinement, as the package recorded it. */
+  before: RecordedVerdict | null
+  /** What it scores now, read back from what was actually written. */
+  after: RecordedVerdict | null
+  movement: Movement | null
+  /** Why there is or is not a score — the same sentence every surface uses. */
+  note: string
+}
 
 /** Words the vocabulary does not contain. Reported, never silently dropped. */
 function unrecognised(notes: string): string[] {
@@ -200,6 +225,8 @@ export type RefineApplyResult = {
     findings: ComponentRunResult['findings']
     /** Where the decision was recorded, when it was. */
     remembered?: string
+    /** Tier 2 on what this refinement produced, against what it replaced. */
+    judged: RefineJudgement
   }
   /** Why the run did not happen, when it did not. */
   refused?: string
@@ -212,6 +239,16 @@ export async function applyRefinement(
     /** How the charter stands relative to the package. */
     charterCheck?: { verdict: 'matches' | 'ahead' | 'foreign'; matches: boolean; reason?: string }
     memoryPath?: string
+    /**
+     * The judge, when the caller has one.
+     *
+     * Defaults to whatever the environment configures. It is injectable
+     * because a refinement now *costs money*, and a seam that only reads
+     * `process.env` leaves the arithmetic on top of it — the comparison
+     * between two scores — testable only by paying for it. The scripted
+     * double is the point, exactly as it is in `@atelier/critic`.
+     */
+    judge?: JudgeChoice
   },
 ): Promise<RefineApplyResult | null> {
   const plan = planRefinement(request)
@@ -259,16 +296,36 @@ export async function applyRefinement(
     return { plan, refused: `No charter at ${charterPath}. A pass cannot run without one.` }
   }
 
+  // The score the component carries *now*, read before anything overwrites
+  // it. This is the only moment it exists: the pass is about to replace it.
+  const before = component.judged ?? null
+
+  const { judge, note } =
+    request.judge ?? judgeFromEnv(process.env, { workflow: 'refine', step: 'judge/refine' })
+
   const run = await runComponentPass({
     charterPath,
     brief: component.brief ?? component.displayName,
     outDir: root,
     packageName,
     direction: plan.to,
+    tier2: { judge },
     memory: request.memoryPath
       ? { path: request.memoryPath, system: packageName }
       : undefined,
   })
+
+  // Read back rather than reported back. `run.verdict` is what the judge
+  // returned; this is what the package records, which is what the *next*
+  // refinement will compare against. If those two ever disagree the
+  // comparison is the one that matters, so it is the one shown.
+  const after = run.ok ? (readComponent(request.systemDir, request.component)?.judged ?? null) : null
+  const judged: RefineJudgement = {
+    before,
+    after,
+    movement: movementBetween(before, after),
+    note,
+  }
 
   // A refinement is a decision, and the whole premise of project memory is
   // that the system learns what you keep choosing (ADR-0019). Wiring the path
@@ -298,7 +355,7 @@ export async function applyRefinement(
 
   return {
     plan,
-    run: { ok: run.ok, written: run.written, findings: run.findings, remembered },
+    run: { ok: run.ok, written: run.written, findings: run.findings, remembered, judged },
   }
 }
 
@@ -354,6 +411,15 @@ export function planSystemRefinement(request: Omit<RefineRequest, 'component'>):
 export type SystemRefineApplyResult = {
   plan: SystemRefinePlan
   run?: SystemRefineResult
+  /**
+   * One judgement per component that moved.
+   *
+   * A system refinement is one decision, so it gets one answer per thing it
+   * changed rather than an average. "Tighter" can lift six components and
+   * cost the seventh four points, and a mean of those is the number that
+   * hides it.
+   */
+  judged?: Array<{ name: string; displayName: string } & RefineJudgement>
   refused?: string
 }
 
@@ -363,6 +429,8 @@ export async function applySystemRefinement(
     charterPath?: string
     charterCheck?: { verdict: 'matches' | 'ahead' | 'foreign'; matches: boolean; reason?: string }
     memoryPath?: string
+    /** As on `applyRefinement`, and for the same reason. */
+    judge?: JudgeChoice
   },
 ): Promise<SystemRefineApplyResult> {
   const plan = planSystemRefinement(request)
@@ -415,6 +483,14 @@ export async function applySystemRefinement(
     saveMemory(request.memoryPath, memory)
   }
 
+  // Every score about to be overwritten, captured first and keyed by name.
+  const before = new Map<string, RecordedVerdict | null>(
+    movers.map((entry) => [entry.name, readComponent(request.systemDir, entry.name)?.judged ?? null]),
+  )
+
+  const { judge, note } =
+    request.judge ?? judgeFromEnv(process.env, { workflow: 'systemRefine', step: 'judge/refine' })
+
   const run = await refineSystem({
     charterPath: resolve(request.charterPath),
     outDir: root,
@@ -424,8 +500,28 @@ export async function applySystemRefinement(
       brief: readComponent(request.systemDir, entry.name)?.brief ?? entry.displayName,
       direction: entry.plan.to!,
     })),
+    judge,
     memory: request.memoryPath ? { path: request.memoryPath, system: packageName } : undefined,
   })
 
-  return { plan, run }
+  // Nothing is written unless everything cleared, so there is nothing to read
+  // back from an abandoned run — and the judge calls were still spent. Saying
+  // that is better than reporting the scores of a library that was not kept.
+  const judged = movers.map((entry) => {
+    const was = before.get(entry.name) ?? null
+    const now = run.ok ? (readComponent(request.systemDir, entry.name)?.judged ?? null) : null
+    return {
+      name: entry.name,
+      displayName: entry.displayName,
+      before: was,
+      after: now,
+      movement: movementBetween(was, now),
+      note: run.ok
+        ? note
+        : 'Judged during staging, but the system was abandoned, so nothing was written ' +
+          'and there is no new rendering for the score to describe.',
+    }
+  })
+
+  return { plan, run, judged }
 }

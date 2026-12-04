@@ -68,7 +68,7 @@ type Inspection = {
   visibility: string
   display: string
   box: { width: number; height: number }
-  signature: { outline: string; uaOutline: boolean; rest: string }
+  signature: { outline: string; uaOutline: boolean; rest: string; transform: string }
   role: string
   ariaDisabled: string | null
   disabled: boolean
@@ -376,6 +376,60 @@ export async function checkRendered(opts: RenderedCheckOptions): Promise<Finding
               `${story.variant} · ${scheme}: the component draws no focus ring of ` +
               `its own and falls back to the browser default.`,
             fix: 'Set an outline from --at-focus-ring so the indicator is part of the system.',
+          })
+        }
+      }
+
+      // --- pressed distinct from the state it is pressed from --------------
+      //
+      // A mouse press happens with the pointer already over the control, so
+      // the state a press has to be told apart from is *hover*, not rest.
+      //
+      // This check exists because of what its absence cost. The Button
+      // declared a pressed state, rendered it, screenshotted it — and the
+      // recipe had no `:active` rule at all, so every press was a picture of
+      // hover. Nothing noticed for seven milestones. There was a check that
+      // focus-visible differs from hover, sitting directly above this one,
+      // and no one thought to write its twin. The tier-2 judge found it the
+      // first time the sampler let it see the state
+      // ([ADR-0031](../../../../docs/adr/0031-the-sampler-covers-the-matrix.md)),
+      // which is the clearest argument for having a judge that this project
+      // has produced.
+      for (const story of opts.stories) {
+        if (story.pseudo !== 'active') continue
+        const pressed = signatures.get(`${story.variant}:${story.state}`)
+        if (!pressed) continue
+
+        // Hover when there is one; otherwise whatever this variant looks like
+        // at rest, which is what a keyboard activation is pressed from.
+        const resting = opts.stories.find((s) => s.variant === story.variant && !s.pseudo)
+        const against = signatures.get(`${story.variant}:hover`)
+        const comparedWith = against
+          ? 'hover'
+          : resting
+            ? resting.state
+            : undefined
+        const baseline =
+          against ?? (resting ? signatures.get(`${story.variant}:${resting.state}`) : undefined)
+        if (!baseline || !comparedWith) continue
+
+        const identical =
+          pressed.rest === baseline.rest &&
+          pressed.outline === baseline.outline &&
+          pressed.transform === baseline.transform
+
+        if (identical) {
+          findings.push({
+            rule: 'pressed',
+            severity: 1,
+            message:
+              `${story.variant} · ${scheme}: pressed renders identically to ` +
+              `${comparedWith}, so pressing this control shows nothing. ` +
+              `Background, border, shadow, outline and transform are all unchanged.`,
+            fix:
+              'Give :active its own background token — the next step along the ' +
+              'ramp, which is what --at-*-solid-active is for — and declare it ' +
+              'after the :hover rule so it wins at equal specificity.',
           })
         }
       }

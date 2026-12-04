@@ -7,7 +7,8 @@
  * component in someone's design system after a failed run is worse than no
  * component (docs/07).
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { loadMemory, type ProjectMemory } from '@atelier/memory'
 import { emitDesignDoc } from './design-doc.js'
@@ -15,8 +16,29 @@ import { compile, parseCharter, type Charter, type Compiled } from '@atelier/cha
 import {
   directionById, planComponent, planDirection, type ComponentPlan, type Direction,
 } from '@atelier/forge-kit'
-import { formatFinding, type Finding } from '@atelier/critic'
+import { recordVerdict, type RecordedVerdict, type Verdict } from '@atelier/contracts'
+import { buildJudgeInput, formatFinding, type Finding, type Judge } from '@atelier/critic'
 import { stageAndCheck, writeAll, type EmittedFile } from './stage.js'
+
+/**
+ * Tier 2 on the component that is about to be written.
+ *
+ * Two arms, because there are two honest ways to get a verdict and only one
+ * of them costs money.
+ *
+ * `{ judge }` **runs** tier 2: screenshots are captured during the gate and a
+ * model is asked to score them. This is what a refinement needs — the
+ * component it is about to write has never been looked at.
+ *
+ * `{ verdict }` **records** one the caller already has. The component pass
+ * uses this: the fan-out judged this exact direction minutes ago, planning is
+ * pure, and the files about to be written are the same files. Judging again
+ * would buy a second bill and no new information.
+ *
+ * Undefined means no tier 2, and the component records that it was not judged
+ * rather than keeping whatever score it had before (ADR-0030).
+ */
+export type Tier2 = { judge: Judge; verdict?: never } | { verdict: Verdict; judge?: never }
 
 export type ComponentRunOptions = {
   charterPath: string
@@ -50,6 +72,13 @@ export type ComponentRunOptions = {
    * the way it does, and the part normally lost.
    */
   memory?: { path: string; system: string }
+  /**
+   * Whether this component is judged, and how the verdict is obtained.
+   *
+   * Absent on a CLI run with no key, which is the common case and the reason
+   * the whole pipeline works without a provider at all.
+   */
+  tier2?: Tier2
 }
 
 export type ComponentRunResult = {
@@ -57,6 +86,13 @@ export type ComponentRunResult = {
   plan?: ComponentPlan
   findings: Finding[]
   written: string[]
+  /**
+   * What tier 2 said about what was written, when tier 2 ran.
+   *
+   * Reported as well as recorded: a caller that just paid for a judgement
+   * should not have to read the file back to find out what it bought.
+   */
+  verdict?: Verdict
 }
 
 /** Load and compile the charter, or report why it cannot be used. */
@@ -87,10 +123,12 @@ export type StagedComponent = {
   ok: boolean
   plan?: ComponentPlan
   findings: Finding[]
-  /** Ready to write, with `verified` already folded into `meta.json`. */
+  /** Ready to write, with `verified` and `judged` already folded into `meta.json`. */
   files: EmittedFile[]
   /** The temp directory the caller must remove. */
   dir?: string
+  /** Tier 2's answer, when it was asked. */
+  verdict?: Verdict
 }
 
 /**
@@ -156,6 +194,14 @@ export async function stageComponent(
       (plan.direction ? ` · ${plan.direction.label.toLowerCase()}` : ''),
   )
 
+  // Screenshots are captured only when something is going to look at them.
+  // A pass with no judge should not pay for 48 PNGs nobody opens.
+  const shots = opts.tier2?.judge ? mkdtempSync(join(tmpdir(), 'atelier-shots-')) : undefined
+
+  const discardShots = () => {
+    if (shots) rmSync(shots, { recursive: true, force: true })
+  }
+
   const staged = await stageAndCheck({
     plan,
     charter,
@@ -163,23 +209,68 @@ export async function stageComponent(
     outDir: opts.outDir,
     packageName: opts.packageName,
     skipRendered: opts.skipRendered,
+    screenshotDir: shots,
     log,
+  }).catch((error: unknown) => {
+    discardShots()
+    throw error
   })
 
-  const blocking = staged.findings.filter((f) => f.severity <= 1)
-  if (blocking.length) {
-    return { ok: false, plan, findings: staged.findings, files: [], dir: staged.dir }
+  let verdict: Verdict | undefined
+  try {
+    const blocking = staged.findings.filter((f) => f.severity <= 1)
+    if (blocking.length) {
+      return { ok: false, plan, findings: staged.findings, files: [], dir: staged.dir }
+    }
+
+    // Tier 2 only ever sees something that already cleared tier 1 — the same
+    // rule the fan-out follows. Asking a model whether a component with a
+    // contrast failure looks good is paying for an opinion on a bug.
+    if (opts.tier2?.judge && shots) {
+      verdict = await opts.tier2.judge.judge(
+        buildJudgeInput({
+          component: plan.name,
+          ariaPattern: plan.ariaPattern,
+          charter: {
+            name: charter.name,
+            density: charter.intent.density,
+            qualityFloor: charter.constraints.qualityFloor,
+          },
+          stories: staged.stories.flatMap((story) =>
+            charter.color.schemes.map((scheme) => ({
+              ...story,
+              scheme,
+              screenshot: join(shots, `${story.id}--${scheme}.png`),
+            })),
+          ),
+          tokens: plan.tokens.map((t) => ({ name: t.name, value: t.value })),
+        }),
+      )
+      log(
+        verdict.source === 'judge'
+          ? `judged    ${verdict.score}/100 · hierarchy ${verdict.hierarchy}, ` +
+              `clarity ${verdict.clarity}, craft ${verdict.craft}`
+          : `judged    abstained — ${verdict.reason.split('.')[0]}.`,
+      )
+    } else if (opts.tier2?.verdict) {
+      verdict = opts.tier2.verdict
+    }
+  } finally {
+    discardShots()
   }
 
   // The package records how it was verified, so DESIGN.md can describe what
-  // happened rather than what usually happens.
+  // happened rather than what usually happens. `judged` is written on every
+  // run, abstentions included: a score left behind by an earlier rendering
+  // would be a number describing a component that no longer exists.
   const metaPath = join('src', plan.name, 'meta.json')
+  const judged: RecordedVerdict | undefined = verdict ? recordVerdict(verdict) : undefined
   const files = staged.files.map((file) =>
     file.path === metaPath
       ? {
           ...file,
           contents: `${JSON.stringify(
-            { ...JSON.parse(file.contents), verified: staged.verified },
+            { ...JSON.parse(file.contents), verified: staged.verified, judged },
             null,
             2,
           )}\n`,
@@ -187,7 +278,7 @@ export async function stageComponent(
       : file,
   )
 
-  return { ok: true, plan, findings: staged.findings, files, dir: staged.dir }
+  return { ok: true, plan, findings: staged.findings, files, dir: staged.dir, verdict }
 }
 
 /**
@@ -258,7 +349,13 @@ export async function runComponentPass(
       memory,
     })
 
-    return { ok: true, plan: staged.plan, findings: staged.findings, written }
+    return {
+      ok: true,
+      plan: staged.plan,
+      findings: staged.findings,
+      written,
+      verdict: staged.verdict,
+    }
   } finally {
     if (staged.dir) rmSync(staged.dir, { recursive: true, force: true })
   }

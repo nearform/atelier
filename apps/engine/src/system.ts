@@ -13,6 +13,7 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { extname, join, relative, resolve, sep } from 'node:path'
+import { RecordedVerdictSchema, type RecordedVerdict } from '@atelier/contracts'
 
 export type ComponentSummary = {
   name: string
@@ -25,6 +26,15 @@ export type ComponentSummary = {
   tokenCount: number
   direction?: { id: string; label: string; rationale: string; rungs?: Record<string, number> }
   verified?: { typecheck: boolean; rendered: boolean; behaviour: string | null }
+  /**
+   * What tier 2 said about *this* rendering, when tier 2 ran on it.
+   *
+   * Parsed rather than cast. Every other field here is a cast, which is
+   * tolerable for a list of variant names and is not tolerable for a number
+   * the studio prints beside the word "craft" and a refinement subtracts
+   * from. A malformed record reads as absent, which is true.
+   */
+  judged?: RecordedVerdict
   generatedAt?: string
   /** Files in the component directory, relative to it. */
   files: string[]
@@ -99,6 +109,7 @@ export function readComponent(systemDir: string, name: string): ComponentSummary
     tokenCount: ((meta.tokens as string[] | undefined) ?? []).length,
     direction: meta.direction as ComponentSummary['direction'],
     verified: meta.verified as ComponentSummary['verified'],
+    judged: RecordedVerdictSchema.safeParse(meta.judged).data,
     generatedAt: meta.generatedAt as string | undefined,
     files: filesIn(dir),
   }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Axis, RefinePlan, RefineResult } from '@/lib/system'
+import { Movement } from './Movement'
 
 const AXES: Axis[] = ['radius', 'padding', 'weight', 'duration']
 
@@ -296,6 +297,7 @@ function Outcome({ result }: { result: RefineResult }) {
 
   const blocking = result.run.findings.filter((f) => f.severity <= 1)
   return (
+    <>
     <div className="notice" data-tone={result.run.ok ? 'ok' : 'warn'} style={{ marginTop: 12 }}>
       {result.run.ok ? (
         <p className="small" style={{ margin: 0 }}>
@@ -318,6 +320,8 @@ function Outcome({ result }: { result: RefineResult }) {
         </>
       )}
     </div>
+    {result.run.ok ? <Movement judged={result.run.judged} /> : null}
+    </>
   )
 }
 
