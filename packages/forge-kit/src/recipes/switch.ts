@@ -4,11 +4,24 @@ import type { Recipe } from './types.js'
  * A switch is a track with a thumb that slides. The whole control is the
  * target, so the track carries the minimum target height even though the
  * visible track is shorter — the hit area is what the check measures.
+ *
+ * **The proportion is the component.** The thumb travels `width − height`, so
+ * a track that is not meaningfully wider than it is tall is a switch whose
+ * thumb does not appear to move. This one was `control-lg` × `control-md` —
+ * 32 × 24, a rounded square with eight pixels of travel — and scored 26/100
+ * with clarity 2, the worst in the library, the first time anything looked at
+ * it. `control-xl` makes it 48 × 24: a 2:1 pill whose thumb travels its own
+ * full width. See [ADR-0033](../../../../docs/adr/0033-the-proportion-is-the-component.md).
  */
 export const switchRecipe: Recipe = {
   defaultVariants: ['default'],
   tokens: [
-    { name: '--at-switch-width', value: 'var(--at-control-lg)' },
+    {
+      name: '--at-switch-width',
+      value: 'var(--at-control-xl)',
+      structural: true,
+      note: 'Twice the height. The thumb travels width − height, so this is the slide.',
+    },
     { name: '--at-switch-height', value: 'var(--at-control-md)' },
     { name: '--at-switch-min-target', value: 'var(--at-target-min)' },
     { name: '--at-switch-pad', value: 'var(--at-inset-hairline)' },

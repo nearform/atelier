@@ -41,3 +41,4 @@ once accepted; a changed mind produces a new record that supersedes the old one.
 | [0030](0030-a-score-travels-with-the-component.md) | A score travels with the component, so a refinement can be compared | Accepted |
 | [0031](0031-the-sampler-covers-the-matrix.md) | The sampler covers the matrix rather than ranking it | Accepted |
 | [0032](0032-a-press-has-to-show-something.md) | A press has to show something, and a check has to say so | Accepted |
+| [0033](0033-the-proportion-is-the-component.md) | The proportion is the component | Accepted |

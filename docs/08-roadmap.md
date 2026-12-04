@@ -943,6 +943,36 @@ The thirteen editable charter fields are a declared table, not the schema. The
 other ninety-odd values are editable in the file, which the page says, and
 nothing in the studio will ever offer them.
 
+### The library, scored
+
+Every component carries a tier-2 baseline as of 2026-12-04, written into its
+`meta.json` by `pnpm --filter @atelier/engine rebuild-library -- --judge`.
+Eight calls, $0.2695.
+
+| | score | h | c | c | clears the floor |
+|---|---:|---|---|---|---|
+| button | 72 | 8 | 7 | 7 | **yes** |
+| tabs | 71 | 8 | 8 | 6 | no |
+| checkbox | 62 | 7 | 6 | 6 | no |
+| switch | 62 | 7 | 6 | 6 | no — was **26** before [ADR-0033](adr/0033-the-proportion-is-the-component.md) |
+| input | 57 | 7 | 5 | 6 | no |
+| slider | 56 | 6 | 6 | 5 | no |
+| dialog | 43 | 4 | 4 | 5 | no |
+| radio | 36 | 5 | 3 | 4 | no |
+
+Every one of them cleared tier 1. **Seven of eight are below the quality floor
+of 7 that their own charter sets**, and until this table existed nobody could
+have said so. That gap — between passing every check we wrote and being any
+good — is what the two-tier gate was built to make visible, and this is the
+first time it has been visible.
+
+The Switch was 26 and is 62, from one token: its track was 32 × 24, so the
+thumb had eight pixels to travel and the control read as a rounded square. No
+deterministic check was ever going to catch that, and
+[ADR-0008](adr/0008-two-tier-critique.md) says it should not try.
+
+`radio` and `dialog` have had no work.
+
 ## Open questions
 
 1. ~~Do the non-React adapters exist in a usable form?~~ **Closed by M5.**

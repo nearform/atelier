@@ -187,6 +187,12 @@ export function compile(charter: Charter): Compiled {
     '--at-control-sm': 'var(--at-space-4)',
     '--at-control-md': 'var(--at-space-6)',
     '--at-control-lg': 'var(--at-space-8)',
+    // A fourth size, for controls that are wider than they are tall. A switch
+    // sized lg × md is a 4:3 rectangle, which reads as a rounded square and
+    // leaves its thumb a third of a thumb-width to travel in. There was no
+    // token for "twice the control height", so the recipe reached for the
+    // nearest one and the switch came out nearly circular.
+    '--at-control-xl': 'var(--at-space-12)',
 
     // Container widths. A dialog and a slider both need to be *some* width,
     // and reaching into the spacing scale for it is a tier-1 escape.

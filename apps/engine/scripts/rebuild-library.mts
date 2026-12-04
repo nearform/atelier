@@ -7,6 +7,7 @@
  * that did not build the others.
  *
  *     pnpm --filter @atelier/engine rebuild-library -- --out out/system
+ *     pnpm --filter @atelier/engine rebuild-library -- --judge --only switch
  *
  * Named `rebuild-library` and not `rebuild`: `pnpm rebuild` is a built-in
  * that rebuilds native dependencies, so `pnpm --filter @atelier/engine
@@ -46,16 +47,32 @@ const from = resolve(root, arg('from', 'out/system'))
 const packageName = arg('package', '@northwind/ui')
 const judging = process.argv.includes('--judge')
 
+// `--only switch,radio` narrows it. Worth having because with `--judge` the
+// cost is per component: re-scoring one after a change to its recipe is one
+// call, and re-scoring the library to find out is eight.
+const only = new Set(
+  arg('only', '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean),
+)
+
 // The briefs come from the package being replaced, so the rebuild produces
 // the same library rather than a new one.
 const briefs = readdirSync(join(from, 'src'), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
+  .filter((entry) => only.size === 0 || only.has(entry.name))
   .map((entry) => {
     const meta = JSON.parse(
       readFileSync(join(from, 'src', entry.name, 'meta.json'), 'utf8'),
     ) as { brief?: string; name: string }
     return meta.brief ?? meta.name
   })
+
+if (!briefs.length) {
+  console.error(`Nothing to build. --only matched no component in ${join(from, 'src')}.`)
+  process.exit(1)
+}
 
 const { judge, note } = judgeFromEnv(process.env, {
   workflow: 'library',
