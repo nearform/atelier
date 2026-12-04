@@ -93,7 +93,7 @@ export default async function CostPage() {
         )}
       </section>
 
-      <section className="panel">
+      <section className="panel" data-wide>
         <h2>By step</h2>
         <table>
           <thead>
@@ -198,7 +198,7 @@ export default async function CostPage() {
         )}
       </section>
 
-      <section className="panel">
+      <section className="panel" data-wide>
         <h2>By run</h2>
         <table>
           <thead>
@@ -227,7 +227,7 @@ export default async function CostPage() {
         </table>
       </section>
 
-      <section className="panel">
+      <section className="panel" data-wide>
         <h2>Recent calls</h2>
         <table>
           <thead>

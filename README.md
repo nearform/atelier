@@ -16,6 +16,12 @@ Two libraries do the heavy lifting:
 | Component substrate — behaviour, state, accessibility, framework adapters | [UI SDK](https://ui-sdk.dev/) (`@ui-sdk/core`, `@ui-sdk/react`) |
 | Agent orchestration — agents, tools, durable workflows, human-in-the-loop | [Mastra](https://mastra.ai/docs) |
 
+![The Atelier studio, showing a generated library of eight components](docs/images/library.png)
+
+*Eight components, each generated, typechecked, rendered in both schemes and
+driven against the contract for the ARIA pattern it claims. Regenerate these
+pictures with `pnpm --filter @atelier/studio screenshots`.*
+
 ## The idea in one picture
 
 ```
@@ -79,7 +85,7 @@ Read in this order.
 | [07 — Engineering Standards](docs/07-engineering-standards.md) | Conventions, testing, codegen rules, how generated code is validated |
 | [08 — Roadmap](docs/08-roadmap.md) | Milestones, what we build first, open questions |
 | [09 — M0 findings](docs/09-m0-findings.md) | **What the substrate spike actually proved**, and what it corrected |
-| [ADRs](docs/adr/) | Twenty-three decisions, each with context, alternatives and consequences |
+| [ADRs](docs/adr/) | Thirty-three decisions, each with context, alternatives and consequences |
 
 ## Skills
 
@@ -111,10 +117,17 @@ here, because that is what it is for.
 
 ## Status
 
-**M0 through M7** (2026-12-03). The substrate is proven, the charter
+**M0 through M7** (2026-12-04). The substrate is proven, the charter
 pipeline is built, components are generated and verified in five frameworks,
 the human-in-the-loop studio runs end to end, the system learns what a project
 keeps choosing — and the result is a library you can browse, and change.
+
+Since M7 the judge has been wired all the way through: every model call is
+priced into a ledger, a refinement is scored against the version it replaced,
+and every component in the library carries a baseline. That was enough to find
+two real defects in the generator that no deterministic check was ever going
+to catch — see [ADR-0032](docs/adr/0032-a-press-has-to-show-something.md) and
+[ADR-0033](docs/adr/0033-the-proportion-is-the-component.md).
 
 ```bash
 pnpm dev     # engine on :4111, previews on :4312, studio on :3000
@@ -127,6 +140,12 @@ The studio opens on the **library**: every generated component, with a page
 each showing the live preview (story by story, light or dark), every emitted
 file across all five adapters, and the tokens that component declares.
 
+![A component page: four Button variants rendered live, with the badges that say how it was verified](docs/images/component.png)
+
+*The preview is an iframe on a separate origin running the code that was
+actually generated — not a mock-up of it. The badges say how it was verified,
+and `judged 72/100` is the tier-2 score for this exact rendering.*
+
 It also **writes**. The Charter page edits the design rules and shows what the
 edit would do to every component you have already built — unaffected, advisory
 or breaking — before you save it. A component's **Refine** tab takes notes in
@@ -137,6 +156,24 @@ to every component at once — staged through every gate first and written all
 together or not at all, so a single failure leaves the package exactly as it
 was. Every write has a planning twin that writes nothing, and the planning one
 is what runs as you type.
+
+![The Refine tab: where the component sits now, the vocabulary it understands, and what would happen](docs/images/refine.png)
+
+*Planning writes nothing. The panel on the right says what the notes would do
+before the button is pressed, so "apply" is never a guess.*
+
+Every model call is written to a ledger with the four rates used to price it,
+and both the CLI (`pnpm --filter @atelier/engine cost`) and the studio read it
+back. It is deliberately not a dashboard: it shows a number **and the reasons
+it might be wrong** — calls on a model with no rate card, token splits that did
+not reconcile, and the four things the rate table does not model.
+
+![The Cost page: what every model call cost, with the caveats that make it honest](docs/images/cost.png)
+
+*Where the money goes is computed from the rows, never written down in prose.
+The first version of this page asserted that the prompt cache was the biggest
+lever; measurement put it at about 14% of a call, and output at 81%
+([ADR-0029](docs/adr/0029-a-rate-is-recorded-with-the-call.md)).*
 
 ```bash
 # A system: three looks, a specimen each, one locked charter.

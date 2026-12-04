@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "screenshots": "tsx scripts/screenshots.mts"
   },
   "dependencies": {
     "@atelier/contracts": "workspace:*",
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.3",
+    "playwright": "^1.65.1",
     "vitest": "^3.2.7"
   }
 }

@@ -286,6 +286,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
   padding: 16px 18px 18px;
 }
 .panel h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: 0.01em; }
+/* A panel holding a table wants the row, not a third of it: at three columns
+   a seven-column table overflows its own panel and prints on top of the one
+   beside it. Found in a screenshot, which is the only place anyone was ever
+   going to see it. */
+.panel[data-wide] { grid-column: 1 / -1; }
+.panel { overflow-x: auto; }
 
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
